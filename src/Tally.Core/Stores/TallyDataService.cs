@@ -28,7 +28,7 @@ public sealed class TallyDataService
     {
         var state = await _writeQueue.ExecuteAsync(
             conn => TallyDatabase.ReadAllAsync(conn, includeSensitiveSettings: true, ct),
-            ct);
+            ct).ConfigureAwait(false);
 
         ApplyToStores(state);
     }
@@ -60,11 +60,11 @@ public sealed class TallyDataService
 
         await _writeQueue.ExecuteAsync(
             conn => TallyDatabase.ReplaceAllDataAsync(conn, incoming, preserveSensitiveSettings: true, ct),
-            ct);
+            ct).ConfigureAwait(false);
 
         var reloaded = await _writeQueue.ExecuteAsync(
             conn => TallyDatabase.ReadAllAsync(conn, includeSensitiveSettings: true, ct),
-            ct);
+            ct).ConfigureAwait(false);
 
         ApplyToStores(reloaded);
     }

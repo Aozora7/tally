@@ -46,8 +46,8 @@ public partial class App : Application
                 notifService.ShowError("Unexpected Error", e.Exception.Message);
             };
 
-            // Load initial SQLite state synchronously before showing main window (~20ms)
-            dataService.LoadAllAsync().GetAwaiter().GetResult();
+            // Load initial SQLite state on thread pool (avoids AvaloniaSynchronizationContext deadlock)
+            Task.Run(() => dataService.LoadAllAsync()).GetAwaiter().GetResult();
 
             // Wire mutations to debounced Google Drive sync
             settingsStore.DataMutated += syncCoordinator.NotifyDataMutated;
@@ -208,10 +208,10 @@ public partial class App : Application
             {
                 try
                 {
-                    syncCoordinator.FlushPendingSyncOnCloseAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
-                    dataService.FlushAsync().Wait(TimeSpan.FromSeconds(5));
+                    Task.Run(() => syncCoordinator.FlushPendingSyncOnCloseAsync(TimeSpan.FromSeconds(5))).Wait(TimeSpan.FromSeconds(5));
+                    Task.Run(() => dataService.FlushAsync()).Wait(TimeSpan.FromSeconds(5));
                     var queue = Services.GetRequiredService<SqliteWriteQueue>();
-                    queue.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(5));
+                    Task.Run(() => queue.DisposeAsync().AsTask()).Wait(TimeSpan.FromSeconds(5));
                     syncCoordinator.Dispose();
                 }
                 catch
