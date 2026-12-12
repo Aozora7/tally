@@ -1,0 +1,170 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Tally.App.ViewModels"
+             x:Class="Tally.App.Views.AllocationView"
+             x:DataType="vm:AllocationViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel Spacing="18" Margin="28,24">
+      <TextBlock Text="Target Allocation" Classes="page-title" />
+
+      <!-- Allocation Rules Card -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+              <TextBlock Text="Allocation Rules" Classes="section-title" />
+              <TextBlock Text="Define target allocations using equations. Use ticker symbols and &quot;Total&quot;. Example: Total * 0.60 = AAPL" Classes="muted" />
+            </StackPanel>
+            <Button Grid.Column="1" Content="+ Add Rule" Classes="secondary" Command="{Binding AddRuleCommand}" VerticalAlignment="Center" />
+          </Grid>
+
+          <ItemsControl ItemsSource="{Binding RuleLines}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:AllocationRuleLineViewModel">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,4">
+                  <TextBox Grid.Column="0" Text="{Binding Equation}" Classes="mono" Watermark="e.g. Total * 0.85 = (EQ1.DE + EQ2.DE)" />
+                  <Button Grid.Column="1"
+                          Classes="icon-btn"
+                          ToolTip.Tip="Remove Rule"
+                          Command="{Binding $parent[UserControl].((vm:AllocationViewModel)DataContext).DeleteRuleCommand}"
+                          CommandParameter="{Binding}">
+                    <Path Data="{StaticResource IconTrash}" Stroke="{StaticResource TextMutedBrush}" StrokeThickness="1.5" Width="15" Height="15" Stretch="Uniform" />
+                  </Button>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <Border Classes="badge badge-expense"
+                  Padding="10,8"
+                  IsVisible="{Binding SolverError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <TextBlock Text="{Binding SolverError}" Foreground="#E06666" FontSize="12" TextWrapping="Wrap" />
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <!-- Current vs Target Allocation Table -->
+      <Border Classes="card" Padding="0">
+        <StackPanel>
+          <TextBlock Text="Current vs Target Allocation" Classes="section-title" Margin="16,14,16,10" />
+          <DataGrid ItemsSource="{Binding AllocationRows}"
+                    IsReadOnly="True"
+                    AutoGenerateColumns="False"
+                    CanUserSortColumns="False"
+                    BorderThickness="0">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" Width="*" />
+              <DataGridTemplateColumn Header="Current Value" Width="*">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:AllocationRowViewModel">
+                    <TextBlock Text="{Binding CurrentValueDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn Header="Current %" Width="110">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:AllocationRowViewModel">
+                    <TextBlock Text="{Binding CurrentPctDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn Header="Target %" Width="110">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:AllocationRowViewModel">
+                    <TextBlock Text="{Binding TargetPctDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn Header="Deviation" Width="110">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:AllocationRowViewModel">
+                    <TextBlock Text="{Binding DeviationPctDisplay}" Foreground="{Binding DeviationPctBrush}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn Header="Target Value" Width="*">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:AllocationRowViewModel">
+                    <TextBlock Text="{Binding TargetValueDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn Header="Deviation Value" Width="*">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:AllocationRowViewModel">
+                    <TextBlock Text="{Binding DeviationValueDisplay}" Foreground="{Binding DeviationValueBrush}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+            </DataGrid.Columns>
+          </DataGrid>
+        </StackPanel>
+      </Border>
+
+      <!-- Rebalance Calculator -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <TextBlock Text="Rebalance Calculator" Classes="section-title" />
+          <TextBlock Text="Enter a deposit (positive) or withdrawal (negative) amount to see which single security to trade." Classes="muted" />
+
+          <StackPanel Spacing="4" MaxWidth="260" HorizontalAlignment="Left">
+            <TextBlock Text="Transaction Amount" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+            <TextBox Text="{Binding RebalanceAmountText}" Classes="mono" Watermark="e.g. 1000 or -500" />
+          </StackPanel>
+
+          <Border Classes="card"
+                  Background="{StaticResource ElevatedBgBrush}"
+                  IsVisible="{Binding HasRecommendation}">
+            <StackPanel Spacing="12">
+              <StackPanel Spacing="2">
+                <TextBlock Text="RECOMMENDED TRADE" Classes="kpi-label" />
+                <TextBlock Text="{Binding RecommendationTitle}"
+                           Foreground="{Binding RecommendationBrush}"
+                           Classes="mono"
+                           FontSize="18"
+                           FontWeight="SemiBold" />
+              </StackPanel>
+
+              <DataGrid ItemsSource="{Binding RebalancePreviewRows}"
+                        IsReadOnly="True"
+                        AutoGenerateColumns="False"
+                        CanUserSortColumns="False">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" Width="*" />
+                  <DataGridTemplateColumn Header="New Value" Width="*">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate x:DataType="vm:RebalancePreviewRowViewModel">
+                        <TextBlock Text="{Binding NewValueDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTemplateColumn Header="New %" Width="110">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate x:DataType="vm:RebalancePreviewRowViewModel">
+                        <TextBlock Text="{Binding NewPctDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTemplateColumn Header="Target %" Width="110">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate x:DataType="vm:RebalancePreviewRowViewModel">
+                        <TextBlock Text="{Binding TargetPctDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTemplateColumn Header="Resulting Dev" Width="120">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate x:DataType="vm:RebalancePreviewRowViewModel">
+                        <TextBlock Text="{Binding DeviationDisplay}" Foreground="{Binding DeviationBrush}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                </DataGrid.Columns>
+              </DataGrid>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

@@ -1,0 +1,239 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Tally.App.ViewModels"
+             xmlns:models="using:Tally.Core.Models"
+             x:Class="Tally.App.Views.TriageView"
+             x:DataType="vm:TriageViewModel"
+             Focusable="True">
+
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Ctrl+R" Command="{Binding OpenApplyRulesCommand}" />
+    <KeyBinding Gesture="Ctrl+Enter" Command="{Binding SaveCurrentCommand}" />
+  </UserControl.KeyBindings>
+
+  <DockPanel Margin="28,24">
+    <!-- Header -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,260,Auto" ColumnSpacing="12" Margin="0,0,0,16">
+      <TextBlock Text="{Binding HeaderTitle}" Classes="page-title" VerticalAlignment="Center" />
+      <TextBox Grid.Column="1" Text="{Binding SearchText}" Watermark="Filter triage..." VerticalAlignment="Center" />
+      <Button Grid.Column="2" Content="Apply Rules (Ctrl+R)" Classes="secondary" Command="{Binding OpenApplyRulesCommand}" />
+    </Grid>
+
+    <!-- Resizable Split: Editor Top + Queue Bottom -->
+    <Grid RowDefinitions="Auto,6,*">
+      <!-- Detail Editor Card -->
+      <Border Grid.Row="0" Classes="card" IsVisible="{Binding HasSelection}">
+        <ScrollViewer MaxHeight="380" VerticalScrollBarVisibility="Auto">
+          <StackPanel Spacing="12">
+            <!-- Header Row: Editable Date + Description + Amount -->
+            <Grid ColumnDefinitions="130,*,Auto" ColumnSpacing="10">
+              <TextBox Grid.Column="0" Text="{Binding EditDate}" Classes="mono" Watermark="YYYY-MM-DD" />
+              <TextBox Grid.Column="1" Text="{Binding EditDescription}" Watermark="Description" />
+              <TextBlock Grid.Column="2"
+                         Text="{Binding SelectedAmountDisplay}"
+                         Foreground="{Binding SelectedAmountBrush}"
+                         Classes="mono"
+                         FontSize="18"
+                         FontWeight="SemiBold"
+                         VerticalAlignment="Center"
+                         Margin="8,0,0,0" />
+            </Grid>
+
+            <Separator Background="{StaticResource SubtleBorderBrush}" />
+
+            <!-- Account Pills -->
+            <StackPanel Spacing="6">
+              <TextBlock Text="Account" Classes="muted" FontWeight="SemiBold" />
+              <ItemsControl ItemsSource="{Binding AccountPills}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:PillOptionViewModel">
+                    <Button Content="{Binding Label}"
+                            Classes="pill"
+                            Classes.active="{Binding IsSelected}"
+                            Margin="0,0,6,6"
+                            Command="{Binding $parent[UserControl].((vm:TriageViewModel)DataContext).SelectAccountPillCommand}"
+                            CommandParameter="{Binding}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
+            <!-- Normal Mode: Category & Transfer Pills -->
+            <StackPanel Spacing="10" IsVisible="{Binding !IsSplitMode}">
+              <StackPanel Spacing="6">
+                <TextBlock Text="Category" Classes="muted" FontWeight="SemiBold" />
+                <ItemsControl ItemsSource="{Binding CategoryPills}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PillOptionViewModel">
+                      <Button Content="{Binding Label}"
+                              Classes="pill"
+                              Classes.active="{Binding IsSelected}"
+                              Margin="0,0,6,6"
+                              Command="{Binding $parent[UserControl].((vm:TriageViewModel)DataContext).SelectCategoryPillCommand}"
+                              CommandParameter="{Binding}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+
+              <StackPanel Spacing="6">
+                <TextBlock Text="Transfer To" Classes="muted" FontWeight="SemiBold" />
+                <ItemsControl ItemsSource="{Binding TransferPills}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PillOptionViewModel">
+                      <Button Content="{Binding Label}"
+                              Classes="pill"
+                              Classes.active="{Binding IsSelected}"
+                              Margin="0,0,6,6"
+                              Command="{Binding $parent[UserControl].((vm:TriageViewModel)DataContext).SelectTransferPillCommand}"
+                              CommandParameter="{Binding}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </StackPanel>
+
+            <!-- Split Mode Editor -->
+            <StackPanel Spacing="8" IsVisible="{Binding IsSplitMode}">
+              <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                <TextBlock Text="Split Parts" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1"
+                           Text="{Binding SplitRemainingText}"
+                           Classes="mono"
+                           FontSize="12"
+                           Foreground="{StaticResource WarningBrightBrush}"
+                           VerticalAlignment="Center" />
+                <Button Grid.Column="2" Content="+ Add Part" Classes="subtle" Padding="10,4" FontSize="12" Command="{Binding AddSplitPartCommand}" />
+              </Grid>
+
+              <ItemsControl ItemsSource="{Binding SplitParts}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SplitPartViewModel">
+                    <Grid ColumnDefinitions="110,*,160,160,Auto" ColumnSpacing="8" Margin="0,4">
+                      <TextBox Grid.Column="0" Text="{Binding AmountText}" Classes="mono" Watermark="0.00" />
+                      <TextBox Grid.Column="1" Text="{Binding Description}" Watermark="Part description" />
+                      <ComboBox Grid.Column="2"
+                                ItemsSource="{Binding $parent[UserControl].((vm:TriageViewModel)DataContext).AvailableCategories}"
+                                SelectedItem="{Binding SelectedCategory}"
+                                PlaceholderText="Category"
+                                HorizontalAlignment="Stretch">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="models:Category">
+                            <TextBlock Text="{Binding Name}" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                      <ComboBox Grid.Column="3"
+                                ItemsSource="{Binding $parent[UserControl].((vm:TriageViewModel)DataContext).AvailableAccounts}"
+                                SelectedItem="{Binding SelectedTransferAccount}"
+                                PlaceholderText="Transfer"
+                                HorizontalAlignment="Stretch">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="models:Account">
+                            <TextBlock Text="{Binding Name}" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                      <Button Grid.Column="4"
+                              Content="✕"
+                              Classes="icon-btn"
+                              Command="{Binding $parent[UserControl].((vm:TriageViewModel)DataContext).RemoveSplitPartCommand}"
+                              CommandParameter="{Binding}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
+            <!-- Split Toggle -->
+            <Button Content="Split Transaction"
+                    Classes="secondary"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    Command="{Binding ToggleSplitModeCommand}"
+                    IsVisible="{Binding !IsSplitMode}" />
+            <Button Content="Cancel Split"
+                    Classes="subtle"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    Command="{Binding ToggleSplitModeCommand}"
+                    IsVisible="{Binding IsSplitMode}" />
+
+            <!-- Footer Actions -->
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+              <Button Grid.Column="0" Content="Delete" Classes="danger-subtle" Command="{Binding DeleteCurrentCommand}" />
+              <TextBlock Grid.Column="1"
+                         Text="{Binding ValidationMessage}"
+                         Foreground="#E05252"
+                         FontSize="12"
+                         HorizontalAlignment="Right"
+                         VerticalAlignment="Center"
+                         IsVisible="{Binding ValidationMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <Button Grid.Column="2"
+                      Content="Save to Transactions (Ctrl+Enter)"
+                      Classes="primary"
+                      Command="{Binding SaveCurrentCommand}"
+                      IsEnabled="{Binding CanSave}" />
+            </Grid>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+
+      <!-- Empty State Card -->
+      <Border Grid.Row="0" Classes="card" Padding="32" IsVisible="{Binding !HasSelection}">
+        <StackPanel Spacing="6" HorizontalAlignment="Center">
+          <TextBlock Text="All caught up!" FontSize="18" FontWeight="SemiBold" Foreground="#52C478" HorizontalAlignment="Center" />
+          <TextBlock Text="No transactions waiting in the triage queue." Classes="muted" HorizontalAlignment="Center" />
+        </StackPanel>
+      </Border>
+
+      <GridSplitter Grid.Row="1" Background="Transparent" ResizeDirection="Rows" />
+
+      <!-- Queue Table -->
+      <DockPanel Grid.Row="2" Margin="0,6,0,0">
+        <TextBlock DockPanel.Dock="Top" Text="{Binding RemainingLabel}" Classes="muted" Margin="0,0,0,8" />
+        <Border Classes="card" Padding="0">
+          <DataGrid Name="TriageGrid"
+                    ItemsSource="{Binding Rows}"
+                    SelectedItem="{Binding SelectedRow}"
+                    IsReadOnly="True"
+                    AutoGenerateColumns="False"
+                    SelectionMode="Single"
+                    CanUserResizeColumns="True"
+                    BorderThickness="0">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Date" Binding="{Binding Date}" Width="115" />
+              <DataGridTemplateColumn Header="Amount" Width="130">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:TriageRowViewModel">
+                    <TextBlock Text="{Binding AmountDisplay}"
+                               Foreground="{Binding AmountBrush}"
+                               Classes="mono"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="*" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </Border>
+      </DockPanel>
+    </Grid>
+  </DockPanel>
+</UserControl>

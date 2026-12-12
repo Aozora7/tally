@@ -1,0 +1,134 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Tally.App.ViewModels"
+             xmlns:controls="using:Tally.App.Controls"
+             x:Class="Tally.App.Views.SecurityPerformanceView"
+             x:DataType="vm:SecurityPerformanceViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel Spacing="18" Margin="28,24">
+      <!-- Header -->
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="Securities Performance" Classes="page-title" VerticalAlignment="Center" />
+        <Button Grid.Column="1"
+                Content="Refresh Prices"
+                Classes="primary"
+                IsEnabled="{Binding !IsRefreshing}"
+                Command="{Binding RefreshPricesCommand}" />
+      </Grid>
+
+      <!-- Period Selector Bar -->
+      <Border Background="{StaticResource SurfaceBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="6">
+        <ItemsControl ItemsSource="{Binding PeriodOptions}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <UniformGrid Rows="1" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PeriodOptionViewModel">
+              <Button Content="{Binding Period}"
+                      Classes="pill"
+                      Classes.active="{Binding IsSelected}"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center"
+                      Margin="2,0"
+                      BorderThickness="0"
+                      Command="{Binding $parent[UserControl].((vm:SecurityPerformanceViewModel)DataContext).SelectPeriodCommand}"
+                      CommandParameter="{Binding Period}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+
+      <!-- Multi-Series Line Chart + Legend -->
+      <StackPanel Spacing="8">
+        <controls:CartesianChartCard Series="{Binding ChartSeries}"
+                                     XAxes="{Binding ChartXAxes}"
+                                     YAxes="{Binding ChartYAxes}"
+                                     Sections="{Binding ChartSections}"
+                                     TooltipProvider="{Binding ChartTooltipProvider}"
+                                     ChartHeight="290" />
+
+        <ItemsControl ItemsSource="{Binding LegendItems}" HorizontalAlignment="Center">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="controls:ChartLegendItem">
+              <StackPanel Orientation="Horizontal" Spacing="6" Margin="10,2">
+                <Ellipse Width="8" Height="8" Fill="{Binding ColorBrush}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold" Foreground="{Binding ColorBrush}" VerticalAlignment="Center" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
+      <!-- Performance by Period Table -->
+      <StackPanel Spacing="10">
+        <TextBlock Text="Performance by Period" Classes="section-title" />
+        <Border Classes="card" Padding="0">
+          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <StackPanel>
+              <!-- Header Row -->
+              <Border Background="{StaticResource ElevatedBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,10">
+                <Grid ColumnDefinitions="100,*">
+                  <TextBlock Grid.Column="0" Text="Period" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                  <ItemsControl Grid.Column="1" ItemsSource="{Binding TableHeaders}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <UniformGrid Rows="1" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:PerfHeaderColumnViewModel">
+                        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" MinWidth="110" Margin="8,0">
+                          <Ellipse Width="8" Height="8" Fill="{Binding ColorBrush}" VerticalAlignment="Center" />
+                          <TextBlock Text="{Binding Ticker}" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Grid>
+              </Border>
+
+              <!-- Data Rows -->
+              <ItemsControl ItemsSource="{Binding TableRows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:PerfTableRowViewModel">
+                    <Border BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="0,0,0,1" Padding="14,9">
+                      <Grid ColumnDefinitions="100,*">
+                        <TextBlock Grid.Column="0" Text="{Binding Period}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
+                        <ItemsControl Grid.Column="1" ItemsSource="{Binding Cells}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <UniformGrid Rows="1" />
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:PerfCellViewModel">
+                              <TextBlock Text="{Binding Text}"
+                                         Foreground="{Binding Brush}"
+                                         Classes="mono"
+                                         FontSize="13"
+                                         HorizontalAlignment="Right"
+                                         VerticalAlignment="Center"
+                                         MinWidth="110"
+                                         Margin="8,0" />
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

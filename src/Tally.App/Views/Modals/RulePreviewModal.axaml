@@ -1,0 +1,105 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Tally.App.ViewModels.Modals"
+        xmlns:models="using:Tally.Core.Models"
+        x:Class="Tally.App.Views.Modals.RulePreviewModal"
+        x:DataType="vm:RulePreviewViewModel"
+        Title="Apply Rules Preview"
+        Width="980"
+        Height="660"
+        MinWidth="760"
+        MinHeight="500"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False">
+
+  <DockPanel Margin="20">
+    <!-- Header -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,14">
+      <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+        <TextBlock Text="Apply Rules" Classes="section-title" VerticalAlignment="Center" />
+        <Border Classes="badge badge-brand">
+          <TextBlock Text="{Binding UpdateCount, StringFormat='{}{0} updates'}" Foreground="#5CB2F5" FontSize="12" FontWeight="SemiBold" />
+        </Border>
+        <Border Classes="badge badge-expense">
+          <TextBlock Text="{Binding DeleteCount, StringFormat='{}{0} deletions'}" Foreground="#E06666" FontSize="12" FontWeight="SemiBold" />
+        </Border>
+      </StackPanel>
+
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsTriageSource}">
+        <TextBlock Text="Target Account:" Classes="muted" VerticalAlignment="Center" />
+        <ComboBox ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedAccount}" Width="200">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="models:Account">
+              <TextBlock Text="{Binding Name}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </StackPanel>
+    </Grid>
+
+    <!-- Footer Buttons -->
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,14,0,0">
+      <Button Content="Cancel" Classes="subtle" Command="{Binding CancelCommand}" />
+      <Button Content="{Binding ApplyButtonText}" Classes="primary" Command="{Binding ApplyCommand}" IsEnabled="{Binding CanApply}" />
+    </StackPanel>
+
+    <!-- Split: Rule Checklist (left) + Diff Preview (right) -->
+    <Grid ColumnDefinitions="240,16,*">
+      <Border Grid.Column="0" Classes="card" Padding="12">
+        <DockPanel>
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,10">
+            <TextBlock Text="Rules" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Content="All" Classes="icon-btn" FontSize="11" Command="{Binding SelectAllRulesCommand}" />
+            <Button Grid.Column="2" Content="None" Classes="icon-btn" FontSize="11" Command="{Binding SelectNoRulesCommand}" />
+          </Grid>
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding SelectableRules}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SelectableRuleViewModel">
+                  <CheckBox IsChecked="{Binding IsSelected}" Content="{Binding Name}" Margin="0,2" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+
+      <Border Grid.Column="2" Classes="card" Padding="0">
+        <DataGrid ItemsSource="{Binding DiffRows}"
+                  IsReadOnly="True"
+                  AutoGenerateColumns="False"
+                  CanUserResizeColumns="True"
+                  BorderThickness="0">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Date" Binding="{Binding Date}" Width="100" />
+            <DataGridTemplateColumn Header="Amount" Width="110">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate x:DataType="vm:RuleDiffRowViewModel">
+                  <TextBlock Text="{Binding AmountDisplay}"
+                             Foreground="{Binding AmountBrush}"
+                             Classes="mono"
+                             HorizontalAlignment="Right"
+                             VerticalAlignment="Center" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="2*" />
+            <DataGridTextColumn Header="Rule" Binding="{Binding RuleName}" Width="*" />
+            <DataGridTemplateColumn Header="Change" Width="1.5*">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate x:DataType="vm:RuleDiffRowViewModel">
+                  <TextBlock Text="{Binding ChangeSummary}"
+                             Foreground="{Binding ChangeBrush}"
+                             FontWeight="SemiBold"
+                             FontSize="12"
+                             VerticalAlignment="Center"
+                             TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+          </DataGrid.Columns>
+        </DataGrid>
+      </Border>
+    </Grid>
+  </DockPanel>
+</Window>

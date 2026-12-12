@@ -1,0 +1,12 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Tally.App.ViewModels"
+             x:Class="Tally.App.Views.PlaceholderView"
+             x:DataType="vm:PlaceholderViewModel">
+  <StackPanel Spacing="12" Margin="28,24">
+    <TextBlock Text="{Binding Title}" Classes="page-title" />
+    <Border Classes="card">
+      <TextBlock Text="{Binding Subtitle}" Classes="muted" FontSize="14" />
+    </Border>
+  </StackPanel>
+</UserControl>

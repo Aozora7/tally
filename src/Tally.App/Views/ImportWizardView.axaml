@@ -1,0 +1,155 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Tally.App.ViewModels"
+             x:Class="Tally.App.Views.ImportWizardView"
+             x:DataType="vm:ImportWizardViewModel">
+  <DockPanel Margin="28,24">
+    <!-- Header + Step Indicator -->
+    <StackPanel DockPanel.Dock="Top" Spacing="14" Margin="0,0,0,20">
+      <TextBlock Text="Import Transactions" Classes="page-title" />
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Border Classes="badge" Background="{StaticResource ElevatedBgBrush}" Padding="10,4">
+          <TextBlock Text="1. Upload" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" />
+        </Border>
+        <TextBlock Text="→" Classes="muted" VerticalAlignment="Center" />
+        <Border Classes="badge" Background="{StaticResource ElevatedBgBrush}" Padding="10,4">
+          <TextBlock Text="2. Map Columns" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" />
+        </Border>
+        <TextBlock Text="→" Classes="muted" VerticalAlignment="Center" />
+        <Border Classes="badge" Background="{StaticResource ElevatedBgBrush}" Padding="10,4">
+          <TextBlock Text="3. Preview" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" />
+        </Border>
+        <TextBlock Text="→" Classes="muted" VerticalAlignment="Center" />
+        <Border Classes="badge" Background="{StaticResource ElevatedBgBrush}" Padding="10,4">
+          <TextBlock Text="4. Complete" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" />
+        </Border>
+      </StackPanel>
+    </StackPanel>
+
+    <!-- Step 1: Upload / Drop Zone -->
+    <Border IsVisible="{Binding IsStep1}"
+            Name="DropZone"
+            DragDrop.AllowDrop="True"
+            Classes="card"
+            BorderThickness="2"
+            Padding="48"
+            VerticalAlignment="Top"
+            MaxWidth="720"
+            HorizontalAlignment="Stretch">
+      <StackPanel Spacing="14" HorizontalAlignment="Center">
+        <Path Data="{StaticResource IconUpload}"
+              Stroke="{StaticResource BrandBrush}"
+              StrokeThickness="1.6"
+              Width="36" Height="36" Stretch="Uniform"
+              HorizontalAlignment="Center" />
+        <TextBlock Text="Drop a bank CSV / TSV file here" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+        <TextBlock Text="Auto-detects delimiters (, ; tab |), header rows, US/EU amounts, and duplicate transactions."
+                   Classes="muted"
+                   HorizontalAlignment="Center" />
+        <Button Content="Choose CSV / TSV File"
+                Classes="primary"
+                HorizontalAlignment="Center"
+                Margin="0,6,0,0"
+                Command="{Binding PickFileCommand}" />
+      </StackPanel>
+    </Border>
+
+    <!-- Step 2: Map Columns -->
+    <DockPanel IsVisible="{Binding IsStep2}">
+      <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,12">
+        <TextBlock Text="{Binding DetectedInfo}" Classes="muted" />
+        <TextBlock Text="{Binding MappingError}"
+                   Foreground="#E05252"
+                   FontSize="12"
+                   IsVisible="{Binding MappingError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+
+      <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="10" Margin="0,14,0,0">
+        <Button Content="← Back" Classes="subtle" Command="{Binding BackToUploadCommand}" />
+        <Button Content="Preview Transactions →" Classes="primary" Command="{Binding GoToPreviewCommand}" />
+      </StackPanel>
+
+      <Border Classes="card" Padding="0">
+        <DataGrid ItemsSource="{Binding Columns}"
+                  AutoGenerateColumns="False"
+                  CanUserSortColumns="False"
+                  BorderThickness="0">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="CSV Column" Binding="{Binding Header}" IsReadOnly="True" Width="*" />
+            <DataGridTemplateColumn Header="Map To" Width="180">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate x:DataType="vm:ColumnMappingItemViewModel">
+                  <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding SelectedField}" HorizontalAlignment="Stretch" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="Sample Values" Binding="{Binding SampleText}" IsReadOnly="True" Width="2*" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </Border>
+    </DockPanel>
+
+    <!-- Step 3: Preview -->
+    <DockPanel IsVisible="{Binding IsStep3}">
+      <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="0,0,0,12">
+        <Border Classes="badge badge-income" Padding="10,4">
+          <TextBlock Text="{Binding ValidNewCount, StringFormat='{}{0} new to import'}" Foreground="#52C478" FontWeight="SemiBold" FontSize="12" />
+        </Border>
+        <Border Classes="badge badge-warning" Padding="10,4">
+          <TextBlock Text="{Binding DuplicateCount, StringFormat='{}{0} duplicates skipped'}" Foreground="{StaticResource WarningBrightBrush}" FontWeight="SemiBold" FontSize="12" />
+        </Border>
+        <Border Classes="badge badge-expense" Padding="10,4">
+          <TextBlock Text="{Binding InvalidCount, StringFormat='{}{0} invalid'}" Foreground="#E06666" FontWeight="SemiBold" FontSize="12" />
+        </Border>
+      </StackPanel>
+
+      <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="10" Margin="0,14,0,0">
+        <Button Content="← Back to Mapping" Classes="subtle" Command="{Binding BackToMapCommand}" />
+        <Button Content="{Binding ValidNewCount, StringFormat='Import {0} Transactions to Triage'}"
+                Classes="primary"
+                Command="{Binding CommitImportCommand}"
+                IsEnabled="{Binding ValidNewCount}" />
+      </StackPanel>
+
+      <Border Classes="card" Padding="0">
+        <DataGrid ItemsSource="{Binding PreviewRows}"
+                  IsReadOnly="True"
+                  AutoGenerateColumns="False"
+                  CanUserResizeColumns="True"
+                  BorderThickness="0">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="#" Binding="{Binding RowNumber}" Width="55" />
+            <DataGridTextColumn Header="Date" Binding="{Binding Date}" Width="110" />
+            <DataGridTemplateColumn Header="Amount" Width="120">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate x:DataType="vm:ImportPreviewRowViewModel">
+                  <TextBlock Text="{Binding AmountDisplay}" Foreground="{Binding AmountBrush}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="2*" />
+            <DataGridTemplateColumn Header="Status" Width="160">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate x:DataType="vm:ImportPreviewRowViewModel">
+                  <TextBlock Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+          </DataGrid.Columns>
+        </DataGrid>
+      </Border>
+    </DockPanel>
+
+    <!-- Step 4: Complete -->
+    <Border IsVisible="{Binding IsStep4}" Classes="card" Padding="32" VerticalAlignment="Top" MaxWidth="560">
+      <StackPanel Spacing="14">
+        <TextBlock Text="Import Complete" Classes="section-title" Foreground="#52C478" />
+        <TextBlock Text="{Binding ImportedCount, StringFormat='Successfully added {0} new transaction(s) to the Triage queue.'}" />
+        <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,8,0,0">
+          <Button Content="Go to Triage →" Classes="primary" Command="{Binding GoToTriageCommand}" />
+          <Button Content="Import Another File" Classes="subtle" Command="{Binding ImportAnotherCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </DockPanel>
+</UserControl>

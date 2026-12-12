@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Tally.App.ViewModels"
+             x:Class="Tally.App.Controls.SyncIndicatorControl"
+             x:DataType="vm:MainWindowViewModel">
+  <Button Classes="nav-item" Margin="8,6,8,10" Padding="10,8">
+    <Button.Flyout>
+      <Flyout Placement="TopEdgeAlignedLeft">
+        <Border Width="260" Padding="4">
+          <StackPanel Spacing="10">
+            <TextBlock Text="Google Drive Sync" Classes="card-title" />
+            <TextBlock Text="{Binding SyncLastSyncedText}" Classes="muted" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding SyncErrorText}"
+                       Foreground="{StaticResource ExpenseBrush}"
+                       FontSize="12"
+                       TextWrapping="Wrap"
+                       IsVisible="{Binding SyncErrorText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <Button Content="Sync Now"
+                    Classes="primary"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    Command="{Binding SyncNowCommand}"
+                    IsEnabled="{Binding IsSyncConnected}" />
+          </StackPanel>
+        </Border>
+      </Flyout>
+    </Button.Flyout>
+    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+      <Path Data="{StaticResource IconCloud}"
+            Stroke="{StaticResource TextMutedBrush}"
+            StrokeThickness="1.5"
+            StrokeLineCap="Round"
+            StrokeJoin="Round"
+            Width="16"
+            Height="16"
+            Stretch="Uniform" />
+      <TextBlock Text="{Binding SyncStatusText}"
+                 FontSize="12"
+                 Foreground="{StaticResource TextMutedBrush}"
+                 VerticalAlignment="Center"
+                 TextTrimming="CharacterEllipsis" />
+    </StackPanel>
+  </Button>
+</UserControl>

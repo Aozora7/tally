@@ -1,0 +1,118 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Tally.App.ViewModels"
+             xmlns:controls="using:Tally.App.Controls"
+             x:Class="Tally.App.Views.PortfolioView"
+             x:DataType="vm:PortfolioViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel Spacing="18" Margin="28,24">
+      <!-- Header -->
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="Portfolio" Classes="page-title" VerticalAlignment="Center" />
+        <Button Grid.Column="1"
+                Content="Fetch Current Prices"
+                Classes="primary"
+                IsEnabled="{Binding !IsFetching}"
+                Command="{Binding FetchCurrentPricesCommand}" />
+      </Grid>
+
+      <!-- 4 KPI Cards -->
+      <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="14">
+        <Border Grid.Column="0" Classes="kpi-card">
+          <StackPanel Spacing="6">
+            <TextBlock Text="NET INVESTED" Classes="kpi-label" />
+            <TextBlock Text="{Binding NetInvestedDisplay}" Classes="kpi-value" />
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="1" Classes="kpi-card">
+          <StackPanel Spacing="4">
+            <TextBlock Text="TOTAL GAIN / LOSS" Classes="kpi-label" />
+            <TextBlock Text="{Binding TotalGainLossDisplay}" Classes="kpi-value" Foreground="{Binding GainLossBrush}" />
+            <TextBlock Text="{Binding TotalGainLossPctDisplay}" Classes="mono muted" FontSize="12" />
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="2" Classes="kpi-card">
+          <StackPanel Spacing="6">
+            <TextBlock Text="ANN. RETURN (TWR)" Classes="kpi-label" />
+            <TextBlock Text="{Binding AnnReturnDisplay}" Classes="kpi-value" Foreground="{Binding AnnReturnBrush}" />
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="3" Classes="kpi-card">
+          <StackPanel Spacing="6">
+            <TextBlock Text="MAX DRAWDOWN" Classes="kpi-label" />
+            <TextBlock Text="{Binding MaxDrawdownDisplay}" Classes="kpi-value" Foreground="#E05252" />
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- Chart 1: TWR Over Time -->
+      <StackPanel Spacing="10">
+        <TextBlock Text="TWR Over Time" Classes="section-title" />
+        <controls:CartesianChartCard Series="{Binding TwrSeries}"
+                                     XAxes="{Binding TwrXAxes}"
+                                     YAxes="{Binding TwrYAxes}"
+                                     Sections="{Binding TwrSections}"
+                                     TooltipProvider="{Binding TwrTooltipProvider}"
+                                     ChartHeight="240" />
+      </StackPanel>
+
+      <!-- Chart 2: Portfolio Value Over Time -->
+      <StackPanel Spacing="10">
+        <TextBlock Text="Portfolio Value Over Time" Classes="section-title" />
+        <controls:CartesianChartCard Series="{Binding ValueSeries}"
+                                     XAxes="{Binding ValueXAxes}"
+                                     YAxes="{Binding ValueYAxes}"
+                                     Sections="{Binding ValueSections}"
+                                     TooltipProvider="{Binding ValueTooltipProvider}"
+                                     ChartHeight="260" />
+      </StackPanel>
+
+      <!-- Current Holdings Table -->
+      <StackPanel Spacing="10">
+        <TextBlock Text="{Binding HoldingsHeader}" Classes="section-title" />
+        <Border Classes="card" Padding="0">
+          <DataGrid ItemsSource="{Binding Holdings}"
+                    IsReadOnly="True"
+                    AutoGenerateColumns="False"
+                    CanUserSortColumns="False"
+                    BorderThickness="0">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Security" Binding="{Binding SecurityDisplay}" Width="2*" />
+              <DataGridTemplateColumn Header="% of Total" Width="110">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:HoldingRowViewModel">
+                    <TextBlock Text="{Binding PercentDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn Header="Units" Width="110">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:HoldingRowViewModel">
+                    <TextBlock Text="{Binding UnitsDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn Header="Price" Width="130">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:HoldingRowViewModel">
+                    <TextBlock Text="{Binding PriceDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn Header="Value" Width="140">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:HoldingRowViewModel">
+                    <TextBlock Text="{Binding ValueDisplay}" Classes="mono" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+            </DataGrid.Columns>
+          </DataGrid>
+        </Border>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

@@ -1,0 +1,92 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Tally.App.ViewModels"
+             xmlns:controls="using:Tally.App.Controls"
+             x:Class="Tally.App.Views.DashboardView"
+             x:DataType="vm:DashboardViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel Spacing="18" Margin="28,24">
+      <!-- Header + Quick Range Filter -->
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="Dashboard" Classes="page-title" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <Button Content="All Time" Classes="pill" Classes.active="{Binding IsRangeAll}" Command="{Binding SetRangeCommand}" CommandParameter="All" />
+          <Button Content="This Year" Classes="pill" Classes.active="{Binding IsRangeThisYear}" Command="{Binding SetRangeCommand}" CommandParameter="ThisYear" />
+          <Button Content="Last 12M" Classes="pill" Classes.active="{Binding IsRangeLast12M}" Command="{Binding SetRangeCommand}" CommandParameter="Last12M" />
+        </StackPanel>
+      </Grid>
+
+      <!-- 4 KPI Cards Row -->
+      <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="14">
+        <!-- Total Income -->
+        <Border Grid.Column="0" Classes="kpi-card" BorderBrush="#2D8E50" BorderThickness="3,1,1,1">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="6">
+              <TextBlock Text="TOTAL INCOME" Classes="kpi-label" />
+              <TextBlock Text="{Binding TotalIncomeDisplay}" Classes="kpi-value" Foreground="{StaticResource IncomeBrush}" />
+            </StackPanel>
+            <Path Grid.Column="1" Data="{StaticResource IconArrowUpRight}" Stroke="{StaticResource TextMutedBrush}" StrokeThickness="1.5" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Top" />
+          </Grid>
+        </Border>
+
+        <!-- Total Expenses -->
+        <Border Grid.Column="1" Classes="kpi-card" BorderBrush="#B33030" BorderThickness="3,1,1,1">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="6">
+              <TextBlock Text="TOTAL EXPENSES" Classes="kpi-label" />
+              <TextBlock Text="{Binding TotalExpensesDisplay}" Classes="kpi-value" Foreground="#E05252" />
+            </StackPanel>
+            <Path Grid.Column="1" Data="{StaticResource IconArrowDownRight}" Stroke="{StaticResource TextMutedBrush}" StrokeThickness="1.5" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Top" />
+          </Grid>
+        </Border>
+
+        <!-- Net Cashflow -->
+        <Border Grid.Column="2" Classes="kpi-card" BorderBrush="{StaticResource BrandBrush}" BorderThickness="3,1,1,1">
+          <StackPanel Spacing="6">
+            <TextBlock Text="NET CASHFLOW" Classes="kpi-label" />
+            <TextBlock Text="{Binding NetCashflowDisplay}" Classes="kpi-value" Foreground="{Binding NetCashflowBrush}" />
+          </StackPanel>
+        </Border>
+
+        <!-- Transaction Count -->
+        <Border Grid.Column="3" Classes="kpi-card">
+          <StackPanel Spacing="6">
+            <TextBlock Text="TRANSACTIONS" Classes="kpi-label" />
+            <TextBlock Text="{Binding TransactionCountDisplay}" Classes="kpi-value" />
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- Chart 1: Monthly Expenses by Type -->
+      <StackPanel Spacing="10">
+        <TextBlock Text="Monthly Expenses by Type" Classes="section-title" />
+        <controls:CartesianChartCard Series="{Binding MonthlyExpensesSeries}"
+                                     XAxes="{Binding MonthlyExpensesXAxes}"
+                                     YAxes="{Binding MonthlyExpensesYAxes}"
+                                     Sections="{Binding MonthlyExpensesSections}"
+                                     TooltipProvider="{Binding MonthlyExpensesTooltipProvider}"
+                                     ChartHeight="270" />
+      </StackPanel>
+
+      <!-- Bottom Row: Spending by Category per Year (2/3) + Category Breakdown Donut (1/3) -->
+      <Grid ColumnDefinitions="2*,16,*">
+        <StackPanel Grid.Column="0" Spacing="10">
+          <TextBlock Text="Spending by Category per Year" Classes="section-title" />
+          <controls:CartesianChartCard Series="{Binding YearlyCategorySeries}"
+                                       XAxes="{Binding YearlyCategoryXAxes}"
+                                       YAxes="{Binding YearlyCategoryYAxes}"
+                                       TooltipProvider="{Binding YearlyCategoryTooltipProvider}"
+                                       ChartHeight="260" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="2" Spacing="10">
+          <TextBlock Text="Category Breakdown" Classes="section-title" />
+          <controls:PieChartCard Series="{Binding DonutSeries}"
+                                 LegendItems="{Binding DonutLegend}"
+                                 SliceTooltipProvider="{Binding DonutTooltipProvider}"
+                                 ChartHeight="195" />
+        </StackPanel>
+      </Grid>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

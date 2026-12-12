@@ -1,0 +1,68 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Tally.App.ViewModels.Modals"
+        x:Class="Tally.App.Views.Modals.PriceCacheModal"
+        x:DataType="vm:PriceCacheViewModel"
+        Title="{Binding Title}"
+        Width="600"
+        Height="560"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False">
+  <DockPanel Margin="20">
+    <TextBlock DockPanel.Dock="Top" Text="{Binding Title}" Classes="section-title" Margin="0,0,0,12" />
+
+    <!-- Manual Add / Override Form -->
+    <Border DockPanel.Dock="Top" Classes="card" Padding="12" Margin="0,0,0,12">
+      <StackPanel Spacing="8">
+        <TextBlock Text="Add / Override Monthly Price" FontWeight="SemiBold" FontSize="12" />
+        <Grid ColumnDefinitions="120,*,Auto,Auto" ColumnSpacing="8">
+          <TextBox Grid.Column="0" Text="{Binding NewYearMonth}" Classes="mono" Watermark="YYYY-MM" />
+          <TextBox Grid.Column="1" Text="{Binding NewPrice}" Classes="mono" Watermark="Price (e.g. 95.40)" />
+          <CheckBox Grid.Column="2" IsChecked="{Binding NewIsFinal}" Content="Final" VerticalAlignment="Center" />
+          <Button Grid.Column="3" Content="Save" Classes="primary" Padding="12,6" Command="{Binding AddOrOverrideCommand}" />
+        </Grid>
+        <TextBlock Text="{Binding Error}" Foreground="#E05252" FontSize="11" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+    </Border>
+
+    <Button DockPanel.Dock="Bottom" Content="Close" Classes="subtle" HorizontalAlignment="Right" Margin="0,12,0,0" Command="{Binding CloseCommand}" />
+
+    <Border Classes="card" Padding="0">
+      <DataGrid ItemsSource="{Binding Rows}"
+                IsReadOnly="True"
+                AutoGenerateColumns="False"
+                BorderThickness="0">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="Month" Binding="{Binding YearMonth}" Width="110" />
+          <DataGridTemplateColumn Header="Price" Width="*">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:PriceCacheRowViewModel">
+                <TextBlock Text="{Binding PriceDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTemplateColumn Header="Status" Width="110">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:PriceCacheRowViewModel">
+                <Border Classes="badge badge-income" HorizontalAlignment="Left" IsVisible="{Binding IsFinal}">
+                  <TextBlock Text="Final" Foreground="#52C478" FontSize="11" />
+                </Border>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTemplateColumn Header="" Width="64">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:PriceCacheRowViewModel">
+                <Button Classes="icon-btn"
+                        Command="{Binding $parent[Window].((vm:PriceCacheViewModel)DataContext).DeleteEntryCommand}"
+                        CommandParameter="{Binding}">
+                  <Path Data="{StaticResource IconTrash}" Stroke="#E06666" StrokeThickness="1.5" Width="14" Height="14" Stretch="Uniform" />
+                </Button>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+        </DataGrid.Columns>
+      </DataGrid>
+    </Border>
+  </DockPanel>
+</Window>

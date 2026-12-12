@@ -1,0 +1,106 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Tally.App.ViewModels"
+             x:Class="Tally.App.Views.CategoriesView"
+             x:DataType="vm:CategoriesViewModel">
+  <DockPanel Margin="28,24">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,20">
+      <TextBlock Text="Categories" Classes="page-title" VerticalAlignment="Center" />
+      <Button Grid.Column="1" Content="+ Add Category" Classes="primary" Command="{Binding OpenAddCommand}" />
+    </Grid>
+
+    <!-- Add/Edit Editor Card -->
+    <Border DockPanel.Dock="Top" Classes="card" Margin="0,0,0,16" IsVisible="{Binding IsEditorOpen}">
+      <StackPanel Spacing="12" MaxWidth="520" HorizontalAlignment="Left">
+        <TextBlock Text="{Binding EditorTitle}" Classes="section-title" />
+        <TextBox Text="{Binding EditorName}" Watermark="Category name (e.g. Groceries)" />
+        <StackPanel Spacing="4">
+          <TextBlock Text="Category Type" Classes="muted" />
+          <ComboBox ItemsSource="{Binding AvailableTypes}" SelectedItem="{Binding EditorType}" Width="220" />
+        </StackPanel>
+        <CheckBox IsChecked="{Binding EditorExcludeFromReports}" Content="Exclude from reports (Dashboard &amp; Pivot Table)" />
+        <TextBlock Text="{Binding EditorError}"
+                   Foreground="#E05252"
+                   FontSize="12"
+                   IsVisible="{Binding EditorError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Save" Classes="primary" Command="{Binding SaveEditCommand}" />
+          <Button Content="Cancel" Classes="subtle" Command="{Binding CancelEditCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card" Padding="0">
+      <DataGrid ItemsSource="{Binding Rows}"
+                IsReadOnly="True"
+                AutoGenerateColumns="False"
+                CanUserSortColumns="False"
+                CanUserResizeColumns="True"
+                BorderThickness="0">
+        <DataGrid.Columns>
+          <DataGridTemplateColumn Header="Order" Width="96">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:CategoryRowViewModel">
+                <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                  <Button Classes="icon-btn"
+                          IsEnabled="{Binding CanMoveUp}"
+                          ToolTip.Tip="Move Up"
+                          Command="{Binding $parent[UserControl].((vm:CategoriesViewModel)DataContext).MoveUpCommand}"
+                          CommandParameter="{Binding}">
+                    <Path Data="{StaticResource IconChevronUp}" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.6" Width="14" Height="14" Stretch="Uniform" />
+                  </Button>
+                  <Button Classes="icon-btn"
+                          IsEnabled="{Binding CanMoveDown}"
+                          ToolTip.Tip="Move Down"
+                          Command="{Binding $parent[UserControl].((vm:CategoriesViewModel)DataContext).MoveDownCommand}"
+                          CommandParameter="{Binding}">
+                    <Path Data="{StaticResource IconChevronDown}" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.6" Width="14" Height="14" Stretch="Uniform" />
+                  </Button>
+                </StackPanel>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="2*" />
+          <DataGridTemplateColumn Header="Type" Width="130">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:CategoryRowViewModel">
+                <Border Classes="badge" Background="{Binding TypeBadgeBg}" HorizontalAlignment="Left">
+                  <TextBlock Text="{Binding TypeLabel}" Foreground="{Binding TypeBadgeFg}" FontSize="12" FontWeight="SemiBold" />
+                </Border>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTemplateColumn Header="Reports" Width="130">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:CategoryRowViewModel">
+                <Border Classes="badge badge-warning" HorizontalAlignment="Left" IsVisible="{Binding ExcludeFromReports}">
+                  <TextBlock Text="Excluded" Foreground="{StaticResource WarningBrightBrush}" FontSize="11" FontWeight="SemiBold" />
+                </Border>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTemplateColumn Header="Actions" Width="150">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:CategoryRowViewModel">
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Button Content="Edit"
+                          Classes="subtle"
+                          Padding="10,4"
+                          FontSize="12"
+                          Command="{Binding $parent[UserControl].((vm:CategoriesViewModel)DataContext).OpenEditCommand}"
+                          CommandParameter="{Binding}" />
+                  <Button Content="Delete"
+                          Classes="danger-subtle"
+                          Padding="10,4"
+                          FontSize="12"
+                          Command="{Binding $parent[UserControl].((vm:CategoriesViewModel)DataContext).DeleteCommand}"
+                          CommandParameter="{Binding}" />
+                </StackPanel>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+        </DataGrid.Columns>
+      </DataGrid>
+    </Border>
+  </DockPanel>
+</UserControl>

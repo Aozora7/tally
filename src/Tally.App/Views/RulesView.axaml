@@ -1,0 +1,168 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Tally.App.ViewModels"
+             xmlns:models="using:Tally.Core.Models"
+             x:Class="Tally.App.Views.RulesView"
+             x:DataType="vm:RulesViewModel">
+  <DockPanel Margin="28,24">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,20">
+      <StackPanel>
+        <TextBlock Text="Rules" Classes="page-title" />
+        <TextBlock Text="Rules are evaluated top-to-bottom; first match wins." Classes="muted" Margin="0,4,0,0" />
+      </StackPanel>
+      <Button Grid.Column="1" Content="+ Add Rule" Classes="primary" VerticalAlignment="Center" Command="{Binding OpenAddCommand}" />
+    </Grid>
+
+    <!-- Add/Edit Editor Card -->
+    <Border DockPanel.Dock="Top" Classes="card" Margin="0,0,0,16" IsVisible="{Binding IsEditorOpen}">
+      <StackPanel Spacing="12" MaxWidth="680" HorizontalAlignment="Left">
+        <TextBlock Text="{Binding EditorTitle}" Classes="section-title" />
+
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+          <StackPanel Grid.Column="0" Spacing="4">
+            <TextBlock Text="Rule Name" Classes="muted" />
+            <TextBox Text="{Binding EditorName}" Watermark="e.g. Groceries" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="4">
+            <TextBlock Text="Description Regex (case-insensitive)" Classes="muted" />
+            <TextBox Text="{Binding EditorPattern}" Classes="mono" Watermark="e.g. supermarket|groceries" />
+            <TextBlock Text="{Binding RegexStatusText}"
+                       FontSize="11"
+                       Foreground="#52C478"
+                       IsVisible="{Binding IsRegexValid}" />
+            <TextBlock Text="{Binding RegexStatusText}"
+                       FontSize="11"
+                       Foreground="#E05252"
+                       IsVisible="{Binding !IsRegexValid}" />
+          </StackPanel>
+        </Grid>
+
+        <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="10">
+          <StackPanel Grid.Column="0" Spacing="4">
+            <TextBlock Text="Min Amount" Classes="muted" />
+            <TextBox Text="{Binding EditorMinAmount}" Classes="mono" Watermark="-100.00" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="4">
+            <TextBlock Text="Max Amount" Classes="muted" />
+            <TextBox Text="{Binding EditorMaxAmount}" Classes="mono" Watermark="500.00" />
+          </StackPanel>
+          <StackPanel Grid.Column="2" Spacing="4">
+            <TextBlock Text="Min Date" Classes="muted" />
+            <TextBox Text="{Binding EditorMinDate}" Classes="mono" Watermark="YYYY-MM-DD" />
+          </StackPanel>
+          <StackPanel Grid.Column="3" Spacing="4">
+            <TextBlock Text="Max Date" Classes="muted" />
+            <TextBox Text="{Binding EditorMaxDate}" Classes="mono" Watermark="YYYY-MM-DD" />
+          </StackPanel>
+        </Grid>
+
+        <StackPanel Spacing="8">
+          <TextBlock Text="Action" Classes="muted" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="Assign Category" Classes="pill" Classes.active="{Binding IsActionCategory}" Command="{Binding SetActionTypeCommand}" CommandParameter="Category" />
+            <Button Content="Transfer To Account" Classes="pill" Classes.active="{Binding IsActionTransfer}" Command="{Binding SetActionTypeCommand}" CommandParameter="Transfer" />
+            <Button Content="Delete Transaction" Classes="pill" Classes.active="{Binding IsActionDelete}" Command="{Binding SetActionTypeCommand}" CommandParameter="Delete" />
+          </StackPanel>
+
+          <ComboBox ItemsSource="{Binding Categories}"
+                    SelectedItem="{Binding SelectedActionCategory}"
+                    IsVisible="{Binding IsActionCategory}"
+                    Width="260">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="models:Category">
+                <TextBlock Text="{Binding Name}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+
+          <ComboBox ItemsSource="{Binding Accounts}"
+                    SelectedItem="{Binding SelectedActionTransferAccount}"
+                    IsVisible="{Binding IsActionTransfer}"
+                    Width="260">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="models:Account">
+                <TextBlock Text="{Binding Name}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+
+        <TextBlock Text="{Binding EditorError}"
+                   Foreground="#E05252"
+                   FontSize="12"
+                   IsVisible="{Binding EditorError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Save Rule" Classes="primary" Command="{Binding SaveEditCommand}" />
+          <Button Content="Cancel" Classes="subtle" Command="{Binding CancelEditCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card" Padding="0">
+      <DataGrid ItemsSource="{Binding Rows}"
+                IsReadOnly="True"
+                AutoGenerateColumns="False"
+                CanUserSortColumns="False"
+                CanUserResizeColumns="True"
+                BorderThickness="0">
+        <DataGrid.Columns>
+          <DataGridTemplateColumn Header="#" Width="105">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:RuleRowViewModel">
+                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Priority}" Classes="mono muted" Width="22" VerticalAlignment="Center" />
+                  <Button Classes="icon-btn"
+                          IsEnabled="{Binding CanMoveUp}"
+                          ToolTip.Tip="Higher Priority"
+                          Command="{Binding $parent[UserControl].((vm:RulesViewModel)DataContext).MoveUpCommand}"
+                          CommandParameter="{Binding}">
+                    <Path Data="{StaticResource IconChevronUp}" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.6" Width="14" Height="14" Stretch="Uniform" />
+                  </Button>
+                  <Button Classes="icon-btn"
+                          IsEnabled="{Binding CanMoveDown}"
+                          ToolTip.Tip="Lower Priority"
+                          Command="{Binding $parent[UserControl].((vm:RulesViewModel)DataContext).MoveDownCommand}"
+                          CommandParameter="{Binding}">
+                    <Path Data="{StaticResource IconChevronDown}" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.6" Width="14" Height="14" Stretch="Uniform" />
+                  </Button>
+                </StackPanel>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" />
+          <DataGridTextColumn Header="Conditions" Binding="{Binding ConditionsSummary}" Width="2*" />
+          <DataGridTemplateColumn Header="Action" Width="180">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:RuleRowViewModel">
+                <Border Classes="badge" Background="{Binding ActionBadgeBg}" HorizontalAlignment="Left">
+                  <TextBlock Text="{Binding ActionSummary}" Foreground="{Binding ActionBadgeFg}" FontSize="12" FontWeight="SemiBold" />
+                </Border>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTemplateColumn Header="Actions" Width="150">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:RuleRowViewModel">
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Button Content="Edit"
+                          Classes="subtle"
+                          Padding="10,4"
+                          FontSize="12"
+                          Command="{Binding $parent[UserControl].((vm:RulesViewModel)DataContext).OpenEditCommand}"
+                          CommandParameter="{Binding}" />
+                  <Button Content="Delete"
+                          Classes="danger-subtle"
+                          Padding="10,4"
+                          FontSize="12"
+                          Command="{Binding $parent[UserControl].((vm:RulesViewModel)DataContext).DeleteCommand}"
+                          CommandParameter="{Binding}" />
+                </StackPanel>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+        </DataGrid.Columns>
+      </DataGrid>
+    </Border>
+  </DockPanel>
+</UserControl>

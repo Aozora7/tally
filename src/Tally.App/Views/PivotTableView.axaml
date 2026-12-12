@@ -1,0 +1,141 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Tally.App.ViewModels"
+             x:Class="Tally.App.Views.PivotTableView"
+             x:DataType="vm:PivotTableViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel Spacing="22" Margin="28,24">
+      <TextBlock Text="Pivot Table" Classes="page-title" />
+
+      <!-- Yearly Summary -->
+      <StackPanel Spacing="10">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="Yearly Summary" Classes="section-title" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Content="{Binding YearlySortLabel}" Classes="subtle" Command="{Binding ToggleYearlySortCommand}" />
+        </Grid>
+
+        <Border Classes="card" Padding="0">
+          <DataGrid ItemsSource="{Binding YearlyRows}"
+                    IsReadOnly="True"
+                    AutoGenerateColumns="False"
+                    FrozenColumnCount="1"
+                    CanUserSortColumns="False"
+                    CanUserResizeColumns="True"
+                    MaxHeight="380"
+                    BorderThickness="0">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Year" Binding="{Binding Year}" Width="90" />
+              <DataGridTemplateColumn Header="Income" Width="*">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:YearlyPivotRowViewModel">
+                    <TextBlock Text="{Binding Income}" Foreground="{StaticResource IncomeBrush}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn Header="Fixed" Width="*">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:YearlyPivotRowViewModel">
+                    <TextBlock Text="{Binding Fixed}" Foreground="#E05252" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn Header="Cyclical" Width="*">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:YearlyPivotRowViewModel">
+                    <TextBlock Text="{Binding Cyclical}" Foreground="#E05252" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn Header="Irregular" Width="*">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:YearlyPivotRowViewModel">
+                    <TextBlock Text="{Binding Irregular}" Foreground="#E05252" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn Header="Total" Width="*">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:YearlyPivotRowViewModel">
+                    <TextBlock Text="{Binding Total}" Foreground="{Binding TotalBrush}" FontWeight="SemiBold" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn Header="Expenses/m" Width="*">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:YearlyPivotRowViewModel">
+                    <TextBlock Text="{Binding ExpensesPerMonth}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn Header="SR" Width="90">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:YearlyPivotRowViewModel">
+                    <TextBlock Text="{Binding SavingsRate}" Foreground="{Binding SavingsRateBrush}" FontWeight="SemiBold" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+            </DataGrid.Columns>
+          </DataGrid>
+        </Border>
+      </StackPanel>
+
+      <!-- Monthly Breakdown -->
+      <StackPanel Spacing="10">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="Monthly Breakdown" Classes="section-title" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Content="{Binding MonthlySortLabel}" Classes="subtle" Command="{Binding ToggleMonthlySortCommand}" />
+        </Grid>
+
+        <Border Classes="card" Padding="0">
+          <DataGrid ItemsSource="{Binding MonthlyRows}"
+                    IsReadOnly="True"
+                    AutoGenerateColumns="False"
+                    FrozenColumnCount="1"
+                    CanUserSortColumns="False"
+                    CanUserResizeColumns="True"
+                    Height="440"
+                    BorderThickness="0">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Month" Binding="{Binding Month}" Width="110" />
+              <DataGridTemplateColumn Header="Income" Width="*">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:MonthlyPivotRowViewModel">
+                    <TextBlock Text="{Binding Income}" Foreground="{StaticResource IncomeBrush}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn Header="Fixed" Width="*">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:MonthlyPivotRowViewModel">
+                    <TextBlock Text="{Binding Fixed}" Foreground="#E05252" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn Header="Cyclical" Width="*">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:MonthlyPivotRowViewModel">
+                    <TextBlock Text="{Binding Cyclical}" Foreground="#E05252" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn Header="Irregular" Width="*">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:MonthlyPivotRowViewModel">
+                    <TextBlock Text="{Binding Irregular}" Foreground="#E05252" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn Header="Total" Width="*">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:MonthlyPivotRowViewModel">
+                    <TextBlock Text="{Binding Total}" Foreground="{Binding TotalBrush}" FontWeight="SemiBold" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+            </DataGrid.Columns>
+          </DataGrid>
+        </Border>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
