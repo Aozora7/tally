@@ -11,9 +11,6 @@ public sealed class ViewLocator : IDataTemplate
     {
         if (param is null) return null;
 
-        if (param is PlaceholderViewModel)
-            return new PlaceholderView();
-
         var name = param.GetType().FullName!.Replace("ViewModel", "View", StringComparison.Ordinal);
         var type = Type.GetType(name);
 

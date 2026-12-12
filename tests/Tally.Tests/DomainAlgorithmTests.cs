@@ -1,5 +1,6 @@
 using Tally.Core.Domain;
 using Tally.Core.Models;
+using Tally.Core.Persistence;
 using Tally.Core.Services;
 
 namespace Tally.Tests;
@@ -381,6 +382,67 @@ public sealed class DomainAlgorithmTests
         Assert.False(YahooFinanceClient.IsIsolatedInvalidDailyBar(bars, 2));
         Assert.False(YahooFinanceClient.IsIsolatedInvalidDailyBar(bars, 3));
         Assert.False(YahooFinanceClient.IsIsolatedInvalidDailyBar(bars, 4));
+    }
+
+    [Fact]
+    public async Task OptionalLocalBackup_AllAnalyticsPipelinesExecuteCleanly()
+    {
+        var repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+        var backupPath = Path.Combine(repoRoot, "data", "finance-backup-2026-12-12.json");
+        if (!File.Exists(backupPath)) return;
+
+        var json = await File.ReadAllTextAsync(backupPath);
+        var state = StateSerializer.Deserialize(json);
+
+        var balances = TransactionAnalytics.ComputeAccountBalances(state.Transactions, state.Accounts);
+        Assert.Equal(state.Accounts.Count, balances.Count);
+
+        var summary = TransactionAnalytics.ComputeTransactionSummary(state.Transactions, state.Categories);
+        Assert.True(summary.TransactionCount > 0);
+        Assert.True(summary.TotalIncomeCents > 0);
+        Assert.True(summary.TotalExpensesCents < 0);
+
+        var spending = TransactionAnalytics.ComputeYearlyCategorySpending(state.Transactions, state.Categories);
+        Assert.NotEmpty(spending);
+
+        var yearlyPivot = PivotTableCalculator.ComputeYearlyPivotTable(state.Transactions, state.Categories);
+        var monthlyPivot = PivotTableCalculator.ComputeMonthlyPivotTable(state.Transactions, state.Categories);
+        Assert.NotEmpty(yearlyPivot);
+        Assert.NotEmpty(monthlyPivot);
+
+        var portfolio = PortfolioPerformance.Compute(
+            state.Securities ?? [],
+            state.SecurityTransactions ?? [],
+            state.SecurityPriceCache ?? [],
+            new DateOnly(2026, 12, 12));
+        Assert.NotEmpty(portfolio.Checkpoints);
+        Assert.NotNull(portfolio.LatestCheckpoint);
+        Assert.True(portfolio.CurrentValueCents > 0);
+        Assert.NotNull(portfolio.AnnualizedTwr);
+
+        var activeSecs = SecurityPerformance.GetActiveSecurities(state.Securities ?? [], state.SecurityTransactions ?? []);
+        Assert.NotEmpty(activeSecs);
+
+        var perfTable = SecurityPerformance.ComputePeriodTable(
+            activeSecs,
+            state.SecurityTransactions ?? [],
+            state.SecurityPerformancePrices ?? [],
+            state.SecurityPerformanceIntradayPrices ?? [],
+            state.SecurityPerformanceMetadata ?? [],
+            new DateOnly(2026, 12, 12));
+        Assert.NotEmpty(perfTable);
+
+        var allocSetting = state.Settings?.FirstOrDefault(s => s.Key == "allocationRules")?.Value;
+        if (!string.IsNullOrWhiteSpace(allocSetting))
+        {
+            var rules = System.Text.Json.JsonSerializer.Deserialize<List<string>>(allocSetting) ?? [];
+            if (rules.Count > 0)
+            {
+                var solved = AllocationSolver.Solve(rules, (state.Securities ?? []).Select(s => s.Ticker));
+                Assert.True(solved.Success, solved.Error);
+                Assert.Equal(1.0, solved.Targets.Values.Sum(), 4);
+            }
+        }
     }
 
     #endregion

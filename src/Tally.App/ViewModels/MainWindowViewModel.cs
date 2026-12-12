@@ -139,6 +139,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    private void RefreshCurrentView()
+    {
+        CurrentView?.OnNavigatedTo();
+    }
+
+    [RelayCommand]
     private async Task SyncNowAsync()
     {
         if (ManualSyncRequested is not null)
