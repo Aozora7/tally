@@ -36,7 +36,13 @@
           <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" Width="140" />
           <DataGridTextColumn Header="ISIN" Binding="{Binding Isin}" Width="160" />
           <DataGridTextColumn Header="Label" Binding="{Binding Label}" Width="2*" />
-          <DataGridTextColumn Header="Prices" Binding="{Binding CachedMonthCount}" Width="80" />
+          <DataGridTemplateColumn Header="Prices" Width="96">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:SecurityRowViewModel">
+                <TextBlock Text="{Binding CachedMonthCount}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" />
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
           <DataGridTemplateColumn Header="Actions" Width="300">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate x:DataType="vm:SecurityRowViewModel">

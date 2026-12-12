@@ -48,14 +48,16 @@
   </Style>
 
   <Style Selector="TextBlock.kpi-value">
-    <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
-    <Setter Property="FontSize" Value="20" />
+    <Setter Property="FontFamily" Value="{StaticResource NumFont}" />
+    <Setter Property="FontFeatures" Value="tnum" />
+    <Setter Property="FontSize" Value="21" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
   </Style>
 
   <Style Selector="TextBlock.mono">
-    <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    <Setter Property="FontFamily" Value="{StaticResource NumFont}" />
+    <Setter Property="FontFeatures" Value="tnum" />
   </Style>
 
   <Style Selector="TextBox.mono">
@@ -204,6 +206,21 @@
     <Setter Property="Background" Value="{StaticResource HoverBgBrush}" />
     <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
   </Style>
+  <Style Selector="Button.icon-btn:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Opacity" Value="0.25" />
+  </Style>
+
+  <!-- Reorderable table rows -->
+  <Style Selector="Border.reorder-row">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{StaticResource SubtleBorderBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Padding" Value="12,9" />
+  </Style>
+  <Style Selector="Border.reorder-row:pointerover">
+    <Setter Property="Background" Value="{StaticResource HoverBgBrush}" />
+  </Style>
 
   <!-- Toggle Pills -->
   <Style Selector="Button.pill">
@@ -299,7 +316,7 @@
   </Style>
 
   <Style Selector="DataGridCell">
-    <Setter Property="Padding" Value="10,6" />
+    <Setter Property="Padding" Value="12,6" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
 

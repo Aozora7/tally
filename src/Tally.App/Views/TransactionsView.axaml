@@ -24,8 +24,8 @@
     <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">
       <WrapPanel Orientation="Horizontal">
         <TextBox Name="SearchBox" Text="{Binding SearchText}" Watermark="Search... (Ctrl+F)" Width="220" Margin="0,0,8,6" />
-        <TextBox Text="{Binding DateFrom}" Classes="mono" Watermark="From YYYY-MM-DD" Width="135" Margin="0,0,8,6" />
-        <TextBox Text="{Binding DateTo}" Classes="mono" Watermark="To YYYY-MM-DD" Width="135" Margin="0,0,8,6" />
+        <TextBox Text="{Binding DateFrom}" Classes="mono" Watermark="From YYYY-MM-DD" Width="155" Margin="0,0,8,6" />
+        <TextBox Text="{Binding DateTo}" Classes="mono" Watermark="To YYYY-MM-DD" Width="155" Margin="0,0,8,6" />
         <Button Content="Income" Classes="pill" Classes.active="{Binding FilterIncome}" Command="{Binding ToggleTypeFilterCommand}" CommandParameter="Income" Margin="0,0,4,6" />
         <Button Content="Fixed" Classes="pill" Classes.active="{Binding FilterFixed}" Command="{Binding ToggleTypeFilterCommand}" CommandParameter="Fixed" Margin="0,0,4,6" />
         <Button Content="Cyclical" Classes="pill" Classes.active="{Binding FilterCyclical}" Command="{Binding ToggleTypeFilterCommand}" CommandParameter="Cyclical" Margin="0,0,4,6" />
@@ -116,10 +116,10 @@
                 CanUserResizeColumns="True"
                 BorderThickness="0">
         <DataGrid.Columns>
-          <DataGridTemplateColumn Header="" Width="42">
+          <DataGridTemplateColumn Header="" Width="52">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate x:DataType="vm:TransactionRowViewModel">
-                <CheckBox IsChecked="{Binding IsChecked}" HorizontalAlignment="Center" />
+                <CheckBox IsChecked="{Binding IsChecked}" HorizontalAlignment="Center" MinWidth="0" Padding="0" />
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>

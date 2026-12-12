@@ -4,143 +4,153 @@
              x:Class="Tally.App.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-    <StackPanel Spacing="20" Margin="28,24" MaxWidth="880" HorizontalAlignment="Left">
+    <StackPanel Spacing="20" Margin="28,24">
       <TextBlock Text="Settings" Classes="page-title" />
 
-      <!-- Display Settings -->
-      <Border Classes="card">
-        <StackPanel Spacing="16">
-          <TextBlock Text="Display Settings" Classes="section-title" />
+      <!-- Balanced 2-Column Full-Width Layout -->
+      <Grid ColumnDefinitions="*,18,*">
+        <!-- Left Column: Display + Data Management -->
+        <StackPanel Grid.Column="0" Spacing="18">
+          <!-- Display Settings -->
+          <Border Classes="card">
+            <StackPanel Spacing="16">
+              <TextBlock Text="Display Settings" Classes="section-title" />
 
-          <Grid ColumnDefinitions="200,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="14">
-            <TextBlock Grid.Row="0" Grid.Column="0" Text="Font Size" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
-            <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="6">
-              <Button Content="XS" Classes="pill" Classes.active="{Binding IsFontXs}" Command="{Binding SetFontSizeCommand}" CommandParameter="xs" />
-              <Button Content="SM" Classes="pill" Classes.active="{Binding IsFontSm}" Command="{Binding SetFontSizeCommand}" CommandParameter="sm" />
-              <Button Content="MD" Classes="pill" Classes.active="{Binding IsFontMd}" Command="{Binding SetFontSizeCommand}" CommandParameter="md" />
-              <Button Content="LG" Classes="pill" Classes.active="{Binding IsFontLg}" Command="{Binding SetFontSizeCommand}" CommandParameter="lg" />
-              <Button Content="XL" Classes="pill" Classes.active="{Binding IsFontXl}" Command="{Binding SetFontSizeCommand}" CommandParameter="xl" />
+              <Grid ColumnDefinitions="135,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="14">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Font Size" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                  <Button Content="XS" Classes="pill" Classes.active="{Binding IsFontXs}" Command="{Binding SetFontSizeCommand}" CommandParameter="xs" />
+                  <Button Content="SM" Classes="pill" Classes.active="{Binding IsFontSm}" Command="{Binding SetFontSizeCommand}" CommandParameter="sm" />
+                  <Button Content="MD" Classes="pill" Classes.active="{Binding IsFontMd}" Command="{Binding SetFontSizeCommand}" CommandParameter="md" />
+                  <Button Content="LG" Classes="pill" Classes.active="{Binding IsFontLg}" Command="{Binding SetFontSizeCommand}" CommandParameter="lg" />
+                  <Button Content="XL" Classes="pill" Classes.active="{Binding IsFontXl}" Command="{Binding SetFontSizeCommand}" CommandParameter="xl" />
+                </StackPanel>
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Privacy Mode" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
+                  <ToggleSwitch IsChecked="{Binding PrivacyMode}" OnContent="Enabled" OffContent="Disabled" />
+                  <TextBlock Text="Masks monetary amounts &amp; share quantities (Ctrl+Shift+P)" Classes="muted" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Currency Symbol" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                  <TextBox Text="{Binding CurrencySymbol}" Width="72" MaxLength="5" />
+                  <TextBlock Text="e.g. $, €, £" Classes="muted" VerticalAlignment="Center" />
+                </StackPanel>
+              </Grid>
             </StackPanel>
+          </Border>
 
-            <TextBlock Grid.Row="1" Grid.Column="0" Text="Privacy Mode" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
-            <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-              <ToggleSwitch IsChecked="{Binding PrivacyMode}" OnContent="Enabled" OffContent="Disabled" />
-              <TextBlock Text="Masks monetary amounts &amp; share quantities (Ctrl+Shift+P)" Classes="muted" VerticalAlignment="Center" />
+          <!-- Data Management -->
+          <Border Classes="card">
+            <StackPanel Spacing="14">
+              <TextBlock Text="Data Management" Classes="section-title" />
+              <TextBlock Text="Export or import full Tally v3 JSON backups. Fully compatible with Tally v1 and Google Drive sync."
+                         Classes="muted"
+                         TextWrapping="Wrap" />
+
+              <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
+                <Button Content="Export Full State" Classes="primary" Command="{Binding ExportFullStateCommand}" Margin="0,0,10,8" />
+                <Button Content="Import Full State" Classes="secondary" Command="{Binding ImportFullStateCommand}" Margin="0,0,10,8" />
+              </WrapPanel>
+
+              <Separator Background="{StaticResource SubtleBorderBrush}" Margin="0,4" />
+
+              <TextBlock Text="Danger Zone" FontWeight="SemiBold" Foreground="#E06666" FontSize="13" />
+              <WrapPanel Orientation="Horizontal">
+                <Button Content="Clear Transactions" Classes="danger-subtle" Command="{Binding ClearTransactionsCommand}" Margin="0,0,10,8" />
+                <Button Content="Clear Triage" Classes="danger-subtle" Command="{Binding ClearTriageCommand}" Margin="0,0,10,8" />
+                <Button Content="Clear All Data" Classes="danger" Command="{Binding ClearAllDataCommand}" Margin="0,0,10,8" />
+              </WrapPanel>
             </StackPanel>
+          </Border>
+        </StackPanel>
 
-            <TextBlock Grid.Row="2" Grid.Column="0" Text="Currency Symbol" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
-            <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-              <TextBox Text="{Binding CurrencySymbol}" Width="80" MaxLength="5" />
-              <TextBlock Text="Single display symbol across all views (e.g. $, €, £)" Classes="muted" VerticalAlignment="Center" />
+        <!-- Right Column: Google Drive Sync + Local Storage -->
+        <StackPanel Grid.Column="2" Spacing="18">
+          <!-- Google Drive Sync -->
+          <Border Classes="card">
+            <StackPanel Spacing="14">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Google Drive Sync" Classes="section-title" VerticalAlignment="Center" />
+                <Border Grid.Column="1" Classes="badge badge-income" IsVisible="{Binding IsDriveConnected}">
+                  <TextBlock Text="Connected" Foreground="#52C478" FontSize="12" FontWeight="SemiBold" />
+                </Border>
+                <Border Grid.Column="1" Classes="badge badge-muted" IsVisible="{Binding !IsDriveConnected}">
+                  <TextBlock Text="Disconnected" Classes="muted" FontSize="12" />
+                </Border>
+              </Grid>
+
+              <TextBlock Text="Credentials configured via environment variables."
+                         Foreground="{StaticResource WarningBrightBrush}"
+                         FontSize="12"
+                         IsVisible="{Binding HasEnvCredentials}" />
+
+              <StackPanel Spacing="10" IsVisible="{Binding !HasEnvCredentials}">
+                <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto" RowSpacing="10">
+                  <TextBlock Grid.Row="0" Grid.Column="0" Text="Client ID" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                  <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding GoogleClientId}" Watermark="OAuth 2.0 Desktop Client ID" />
+
+                  <TextBlock Grid.Row="1" Grid.Column="0" Text="Client Secret" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                  <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding GoogleClientSecret}" PasswordChar="•" Watermark="OAuth 2.0 Client Secret" />
+                </Grid>
+                <Button Content="Save Credentials" Classes="subtle" HorizontalAlignment="Left" Command="{Binding SaveGoogleCredentialsCommand}" />
+              </StackPanel>
+
+              <Separator Background="{StaticResource SubtleBorderBrush}" Margin="0,2" />
+
+              <Grid ColumnDefinitions="160,*">
+                <TextBlock Grid.Column="0" Text="Rotating Backups" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                  <NumericUpDown Value="{Binding BackupCount}" Minimum="1" Maximum="30" FormatString="0" Width="105" />
+                  <TextBlock Text="Daily backups (1–30)" Classes="muted" VerticalAlignment="Center" />
+                </StackPanel>
+              </Grid>
+
+              <TextBlock Text="{Binding LastSyncedText}" Classes="muted" />
+
+              <WrapPanel Orientation="Horizontal">
+                <Button Content="Connect Google Drive"
+                        Classes="primary"
+                        Command="{Binding ConnectDriveCommand}"
+                        IsVisible="{Binding !IsDriveConnected}"
+                        IsEnabled="{Binding !IsSyncBusy}"
+                        Margin="0,0,10,8" />
+                <Button Content="Sync Now"
+                        Classes="primary"
+                        Command="{Binding SyncNowCommand}"
+                        IsVisible="{Binding IsDriveConnected}"
+                        IsEnabled="{Binding !IsSyncBusy}"
+                        Margin="0,0,10,8" />
+                <Button Content="View Backups"
+                        Classes="secondary"
+                        Command="{Binding ViewBackupsCommand}"
+                        IsVisible="{Binding IsDriveConnected}"
+                        IsEnabled="{Binding !IsSyncBusy}"
+                        Margin="0,0,10,8" />
+                <Button Content="Disconnect"
+                        Classes="danger-subtle"
+                        Command="{Binding DisconnectDriveCommand}"
+                        IsVisible="{Binding IsDriveConnected}"
+                        IsEnabled="{Binding !IsSyncBusy}"
+                        Margin="0,0,10,8" />
+              </WrapPanel>
             </StackPanel>
-          </Grid>
-        </StackPanel>
-      </Border>
+          </Border>
 
-      <!-- Data Management -->
-      <Border Classes="card">
-        <StackPanel Spacing="14">
-          <TextBlock Text="Data Management" Classes="section-title" />
-          <TextBlock Text="Export or import full Tally v3 JSON backups. Compatible with Tally v1 and Google Drive sync." Classes="muted" />
-
-          <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
-            <Button Content="Export Full State" Classes="primary" Command="{Binding ExportFullStateCommand}" Margin="0,0,10,8" />
-            <Button Content="Import Full State" Classes="secondary" Command="{Binding ImportFullStateCommand}" Margin="0,0,10,8" />
-          </WrapPanel>
-
-          <Separator Background="{StaticResource SubtleBorderBrush}" Margin="0,4" />
-
-          <TextBlock Text="Danger Zone" FontWeight="SemiBold" Foreground="#E06666" FontSize="13" />
-          <WrapPanel Orientation="Horizontal">
-            <Button Content="Clear Transactions" Classes="danger-subtle" Command="{Binding ClearTransactionsCommand}" Margin="0,0,10,8" />
-            <Button Content="Clear Triage" Classes="danger-subtle" Command="{Binding ClearTriageCommand}" Margin="0,0,10,8" />
-            <Button Content="Clear All Data" Classes="danger" Command="{Binding ClearAllDataCommand}" Margin="0,0,10,8" />
-          </WrapPanel>
-        </StackPanel>
-      </Border>
-
-      <!-- Storage -->
-      <Border Classes="card">
-        <StackPanel Spacing="12">
-          <TextBlock Text="Local Storage" Classes="section-title" />
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-            <Border Grid.Column="0" Background="{StaticResource ElevatedBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8">
-              <TextBlock Text="{Binding DataDirectoryPath}" Classes="mono" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-            </Border>
-            <Button Grid.Column="1" Content="Open Data Directory" Classes="subtle" Command="{Binding OpenDataDirectoryCommand}" />
-          </Grid>
-        </StackPanel>
-      </Border>
-
-      <!-- Google Drive Sync -->
-      <Border Classes="card">
-        <StackPanel Spacing="14">
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Text="Google Drive Sync" Classes="section-title" VerticalAlignment="Center" />
-            <Border Grid.Column="1" Classes="badge badge-income" IsVisible="{Binding IsDriveConnected}">
-              <TextBlock Text="Connected" Foreground="#52C478" FontSize="12" FontWeight="SemiBold" />
-            </Border>
-            <Border Grid.Column="1" Classes="badge badge-muted" IsVisible="{Binding !IsDriveConnected}">
-              <TextBlock Text="Disconnected" Classes="muted" FontSize="12" />
-            </Border>
-          </Grid>
-
-          <TextBlock Text="Credentials configured via environment variables."
-                     Foreground="{StaticResource WarningBrightBrush}"
-                     FontSize="12"
-                     IsVisible="{Binding HasEnvCredentials}" />
-
-          <StackPanel Spacing="10" IsVisible="{Binding !HasEnvCredentials}">
-            <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto" RowSpacing="10">
-              <TextBlock Grid.Row="0" Grid.Column="0" Text="Client ID" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
-              <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding GoogleClientId}" Watermark="OAuth 2.0 Desktop Client ID" />
-
-              <TextBlock Grid.Row="1" Grid.Column="0" Text="Client Secret" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
-              <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding GoogleClientSecret}" PasswordChar="•" Watermark="OAuth 2.0 Client Secret" />
-            </Grid>
-            <Button Content="Save Credentials" Classes="subtle" HorizontalAlignment="Left" Command="{Binding SaveGoogleCredentialsCommand}" />
-          </StackPanel>
-
-          <Separator Background="{StaticResource SubtleBorderBrush}" Margin="0,2" />
-
-          <Grid ColumnDefinitions="200,*" RowDefinitions="Auto" Margin="0,2">
-            <TextBlock Grid.Column="0" Text="Rotating Backup Count" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-              <NumericUpDown Value="{Binding BackupCount}" Minimum="1" Maximum="30" FormatString="0" Width="110" />
-              <TextBlock Text="Daily backups kept in Google Drive (1–30)" Classes="muted" VerticalAlignment="Center" />
+          <!-- Local Storage -->
+          <Border Classes="card">
+            <StackPanel Spacing="12">
+              <TextBlock Text="Local Storage" Classes="section-title" />
+              <TextBlock Text="SQLite database location (WAL mode)." Classes="muted" />
+              <Border Background="{StaticResource ElevatedBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                <TextBlock Text="{Binding DataDirectoryPath}" Classes="mono" FontSize="12" TextWrapping="Wrap" />
+              </Border>
+              <Button Content="Open Data Directory" Classes="subtle" HorizontalAlignment="Left" Command="{Binding OpenDataDirectoryCommand}" />
             </StackPanel>
-          </Grid>
-
-          <TextBlock Text="{Binding LastSyncedText}" Classes="muted" />
-
-          <WrapPanel Orientation="Horizontal">
-            <Button Content="Connect Google Drive"
-                    Classes="primary"
-                    Command="{Binding ConnectDriveCommand}"
-                    IsVisible="{Binding !IsDriveConnected}"
-                    IsEnabled="{Binding !IsSyncBusy}"
-                    Margin="0,0,10,8" />
-            <Button Content="Sync Now"
-                    Classes="primary"
-                    Command="{Binding SyncNowCommand}"
-                    IsVisible="{Binding IsDriveConnected}"
-                    IsEnabled="{Binding !IsSyncBusy}"
-                    Margin="0,0,10,8" />
-            <Button Content="View Backups"
-                    Classes="secondary"
-                    Command="{Binding ViewBackupsCommand}"
-                    IsVisible="{Binding IsDriveConnected}"
-                    IsEnabled="{Binding !IsSyncBusy}"
-                    Margin="0,0,10,8" />
-            <Button Content="Disconnect"
-                    Classes="danger-subtle"
-                    Command="{Binding DisconnectDriveCommand}"
-                    IsVisible="{Binding IsDriveConnected}"
-                    IsEnabled="{Binding !IsSyncBusy}"
-                    Margin="0,0,10,8" />
-          </WrapPanel>
+          </Border>
         </StackPanel>
-      </Border>
+      </Grid>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

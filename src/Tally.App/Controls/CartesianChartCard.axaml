@@ -4,9 +4,10 @@
              xmlns:controls="using:Tally.App.Controls"
              x:Class="Tally.App.Controls.CartesianChartCard"
              x:Name="Root">
-  <Border Classes="card" Padding="14,12">
-    <Grid Name="ChartHost" ClipToBounds="True">
-      <lvc:CartesianChart Name="Chart"
+  <Border Classes="card" Padding="14,12,16,10">
+    <Grid Name="ChartHost" RowDefinitions="*,Auto" ClipToBounds="True">
+      <lvc:CartesianChart Grid.Row="0"
+                          Name="Chart"
                           Series="{Binding #Root.Series}"
                           XAxes="{Binding #Root.XAxes}"
                           YAxes="{Binding #Root.YAxes}"
@@ -14,11 +15,33 @@
                           Height="{Binding #Root.ChartHeight}"
                           TooltipPosition="Hidden"
                           LegendPosition="Hidden"
-                          AnimationsSpeed="0:0:0.25"
+                          AnimationsSpeed="0:0:0.2"
                           Background="Transparent" />
 
+      <!-- Optional In-Card Legend (used by Securities Performance) -->
+      <ItemsControl Grid.Row="1"
+                    ItemsSource="{Binding #Root.LegendItems}"
+                    IsVisible="{Binding #Root.HasLegend}"
+                    Margin="0,6,0,2"
+                    HorizontalAlignment="Center">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="controls:ChartLegendItem">
+            <StackPanel Orientation="Horizontal" Spacing="6" Margin="10,2">
+              <Border Width="14" Height="2" Background="{Binding ColorBrush}" VerticalAlignment="Center" CornerRadius="1" />
+              <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold" Foreground="{Binding ColorBrush}" VerticalAlignment="Center" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
       <!-- Custom Floating XAML Tooltip Overlay -->
-      <Border Name="TooltipBorder"
+      <Border Grid.RowSpan="2"
+              Name="TooltipBorder"
               Classes="tooltip-card"
               IsHitTestVisible="False"
               HorizontalAlignment="Left"
@@ -38,8 +61,8 @@
           <ItemsControl ItemsSource="{Binding Rows}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="controls:ChartTooltipRow">
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Margin="0,1">
-                  <Ellipse Grid.Column="0" Width="8" Height="8" Fill="{Binding ColorBrush}" VerticalAlignment="Center" />
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="0,1">
+                  <Ellipse Grid.Column="0" Width="7" Height="7" Fill="{Binding ColorBrush}" VerticalAlignment="Center" />
                   <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
                   <TextBlock Grid.Column="2" Text="{Binding FormattedValue}" Foreground="{Binding EffectiveValueBrush}" Classes="mono" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" />
                 </Grid>
@@ -52,8 +75,8 @@
                   Padding="0,4,0,0"
                   Margin="0,3,0,0"
                   IsVisible="{Binding HasTotal}">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-              <Ellipse Grid.Column="0" Width="8" Height="8" Fill="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+              <Ellipse Grid.Column="0" Width="7" Height="7" Fill="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
               <TextBlock Grid.Column="1" Text="{Binding TotalLabel}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
               <TextBlock Grid.Column="2" Text="{Binding TotalValue}" Classes="mono" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
             </Grid>

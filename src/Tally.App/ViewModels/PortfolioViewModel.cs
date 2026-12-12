@@ -143,11 +143,12 @@ public sealed partial class PortfolioViewModel : ViewModelBase
 
         MaxDrawdownDisplay = CurrencyFormatter.FormatPercent(perf.MaxDrawdown, signed: false, decimals: 2);
 
-        // Chart 1: TWR Over Time
+        // Chart 1: TWR Over Time (line starts flush at X=0, zero dots)
         var yearMonths = perf.Checkpoints.Select(c => c.YearMonth).ToList();
         var groups = ChartTickCalculator.ComputeYearGroups(yearMonths);
-        var sections = ChartHelpers.BuildYearBandSections(groups).ToArray();
         var twrVals = perf.TwrOverTime.Select(p => p.Twr * 100.0).ToArray();
+        double minTwr = twrVals.Length > 0 ? Math.Min(0, twrVals.Min()) : -10;
+        double maxTwr = twrVals.Length > 0 ? Math.Max(10, twrVals.Max()) : 10;
 
         TwrSeries =
         [
@@ -158,12 +159,20 @@ public sealed partial class PortfolioViewModel : ViewModelBase
                 Stroke = new SolidColorPaint(ChartHelpers.ParseSkColor("#2D8E50"), 2),
                 Fill = null,
                 GeometrySize = 0,
-                LineSmoothness = 0.4
+                GeometryFill = null,
+                GeometryStroke = null,
+                IsHoverable = false,
+                LineSmoothness = 0.35
             }
         ];
-        TwrXAxes = ChartHelpers.BuildMonthlyDualXAxes(yearMonths);
-        TwrYAxes = ChartHelpers.BuildPercentYAxis();
-        TwrSections = sections;
+        TwrXAxes = ChartHelpers.BuildMonthlyDualXAxes(yearMonths, isLineChart: true);
+        var (twrYAxes, twrMinY) = ChartHelpers.BuildPercentYAxis(minTwr, maxTwr);
+        TwrYAxes = twrYAxes;
+        TwrSections = ChartHelpers.BuildYearBandSections(
+            groups,
+            minX: 0,
+            maxX: Math.Max(1, yearMonths.Count - 1),
+            minY: twrMinY).ToArray();
 
         var greenBrush = ChartHelpers.ParseBrush("#2D8E50");
         var redBrush = ChartHelpers.ParseBrush("#E05252");
@@ -182,6 +191,13 @@ public sealed partial class PortfolioViewModel : ViewModelBase
         var posGainVals = perf.Checkpoints.Select(c => c.GainLossCents > 0 ? c.GainLossCents / 100.0 : 0.0).ToArray();
         var negLossVals = perf.Checkpoints.Select(c => c.GainLossCents < 0 ? Math.Abs(c.GainLossCents) / 100.0 : 0.0).ToArray();
 
+        double maxBarTotal = 0;
+        for (int i = 0; i < perf.Checkpoints.Count; i++)
+        {
+            double s = costBasisVals[i] + posGainVals[i] + negLossVals[i];
+            if (s > maxBarTotal) maxBarTotal = s;
+        }
+
         ValueSeries =
         [
             new StackedColumnSeries<double>
@@ -189,29 +205,37 @@ public sealed partial class PortfolioViewModel : ViewModelBase
                 Name = "Cost Basis",
                 Values = costBasisVals,
                 Fill = new SolidColorPaint(ChartHelpers.ParseSkColor("#1791E8")),
-                Padding = 1,
-                MaxBarWidth = 14
+                Padding = 0.5,
+                MaxBarWidth = 12,
+                IsHoverable = false
             },
             new StackedColumnSeries<double>
             {
                 Name = "Gain",
                 Values = posGainVals,
                 Fill = new SolidColorPaint(ChartHelpers.ParseSkColor("#2D8E50")),
-                Padding = 1,
-                MaxBarWidth = 14
+                Padding = 0.5,
+                MaxBarWidth = 12,
+                IsHoverable = false
             },
             new StackedColumnSeries<double>
             {
                 Name = "Loss",
                 Values = negLossVals,
                 Fill = new SolidColorPaint(ChartHelpers.ParseSkColor("#E03131")),
-                Padding = 1,
-                MaxBarWidth = 14
+                Padding = 0.5,
+                MaxBarWidth = 12,
+                IsHoverable = false
             }
         ];
-        ValueXAxes = ChartHelpers.BuildMonthlyDualXAxes(yearMonths);
-        ValueYAxes = ChartHelpers.BuildCurrencyYAxis(currency, privacy, minLimit: 0);
-        ValueSections = sections;
+        ValueXAxes = ChartHelpers.BuildMonthlyDualXAxes(yearMonths, isLineChart: false);
+        var (valYAxes, valMinY) = ChartHelpers.BuildCurrencyYAxis(currency, privacy, maxBarTotal);
+        ValueYAxes = valYAxes;
+        ValueSections = ChartHelpers.BuildYearBandSections(
+            groups,
+            minX: -0.5,
+            maxX: Math.Max(0.5, yearMonths.Count - 0.5),
+            minY: valMinY).ToArray();
 
         var blueBrush = ChartHelpers.ParseBrush("#1791E8");
         var lossBrush = ChartHelpers.ParseBrush("#E03131");

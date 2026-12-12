@@ -1,5 +1,5 @@
 using Avalonia.Media;
-using LiveChartsCore;
+using LiveChartsCore.Drawing;
 using LiveChartsCore.Measure;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
@@ -23,43 +23,89 @@ public static class ChartHelpers
         "#22B8CF", "#F06595", "#74B816", "#FD7E14", "#5C7CFA"
     ];
 
+    private static readonly SKTypeface UiTypeface =
+        SKTypeface.FromFamilyName("Inter") ?? SKTypeface.FromFamilyName("Segoe UI") ?? SKTypeface.Default;
+
     public static SKColor ParseSkColor(string hex) => SKColor.Parse(hex);
     public static SolidColorBrush ParseBrush(string hex) => new(Color.Parse(hex));
 
-    public static SolidColorPaint MutedLabelPaint => new(SKColor.Parse("#909296"));
-    public static SolidColorPaint YearLabelPaint => new(SKColor.Parse("#A6A7AB"));
+    public static SolidColorPaint MutedLabelPaint => new(SKColor.Parse("#909296"))
+    {
+        SKTypeface = UiTypeface
+    };
 
-    public static SolidColorPaint DashedGridPaint => new(new SKColor(193, 194, 197, 35))
+    public static SolidColorPaint YearLabelPaint => new(SKColor.Parse("#909296"))
+    {
+        SKTypeface = UiTypeface
+    };
+
+    public static SolidColorPaint DashedGridPaint => new(new SKColor(193, 194, 197, 32))
     {
         StrokeThickness = 1,
         PathEffect = new DashEffect([3, 3])
     };
 
-    public static SolidColorPaint AxisLinePaint => new(new SKColor(193, 194, 197, 45))
+    public static SolidColorPaint AxisSpinePaint => new(SKColor.Parse("#5C5F66"))
     {
         StrokeThickness = 1
     };
 
-    public static List<RectangularSection> BuildYearBandSections(IReadOnlyList<YearGroup> groups)
+    public static SolidColorPaint ZeroLinePaint => new(new SKColor(193, 194, 197, 55))
+    {
+        StrokeThickness = 1
+    };
+
+    public static List<RectangularSection> BuildYearBandSections(
+        IReadOnlyList<YearGroup> groups,
+        double minX,
+        double maxX,
+        double minY)
     {
         var sections = new List<RectangularSection>();
         foreach (var g in groups)
         {
             if (g.GroupIndex % 2 == 1)
             {
+                double xi = Math.Max(minX, g.StartIndex - 0.5);
+                double xj = Math.Min(maxX, g.EndIndex + 0.5);
                 sections.Add(new RectangularSection
                 {
-                    Xi = g.StartIndex - 0.5,
-                    Xj = g.EndIndex + 0.5,
-                    Fill = new SolidColorPaint(new SKColor(128, 128, 128, 20))
+                    Xi = xi,
+                    Xj = xj,
+                    Fill = new SolidColorPaint(new SKColor(128, 128, 128, 18))
                 });
             }
         }
+
+        // Crisp Recharts-style left Y-axis and bottom X-axis spines
+        sections.Add(new RectangularSection
+        {
+            Xi = minX,
+            Xj = minX,
+            Stroke = AxisSpinePaint
+        });
+        sections.Add(new RectangularSection
+        {
+            Yi = minY,
+            Yj = minY,
+            Stroke = AxisSpinePaint
+        });
+
         return sections;
     }
 
-    public static Axis[] BuildMonthlyDualXAxes(IReadOnlyList<string> yearMonths)
+    public static List<RectangularSection> BuildAxisSpineSections(double minX, double minY) =>
+    [
+        new RectangularSection { Xi = minX, Xj = minX, Stroke = AxisSpinePaint },
+        new RectangularSection { Yi = minY, Yj = minY, Stroke = AxisSpinePaint }
+    ];
+
+    public static Axis[] BuildMonthlyDualXAxes(IReadOnlyList<string> yearMonths, bool isLineChart)
     {
+        int count = yearMonths.Count;
+        double minLimit = isLineChart ? 0 : -0.5;
+        double maxLimit = isLineChart ? Math.Max(1, count - 1) : Math.Max(0.5, count - 0.5);
+
         var groups = ChartTickCalculator.ComputeYearGroups(yearMonths);
         var monthLabels = ChartTickCalculator.ComputeMonthTickLabels(yearMonths);
         var yearLabels = ChartTickCalculator.ComputeYearTickLabels(yearMonths, groups);
@@ -68,78 +114,137 @@ public static class ChartHelpers
         {
             Labels = monthLabels,
             LabelsRotation = -45,
+            MinLimit = minLimit,
+            MaxLimit = maxLimit,
             MinStep = 1,
             ForceStepToMin = true,
             TextSize = 11,
             LabelsPaint = MutedLabelPaint,
             SeparatorsPaint = null,
             TicksPaint = null,
-            ShowSeparatorLines = false
+            ShowSeparatorLines = false,
+            Padding = new Padding(2, 6, 2, 0)
         };
 
         var topAxis = new Axis
         {
             Position = AxisPosition.End,
             Labels = yearLabels,
+            MinLimit = minLimit,
+            MaxLimit = maxLimit,
             MinStep = 1,
             ForceStepToMin = true,
-            TextSize = 12,
+            TextSize = 11,
             LabelsPaint = YearLabelPaint,
             SeparatorsPaint = null,
             TicksPaint = null,
-            ShowSeparatorLines = false
+            ShowSeparatorLines = false,
+            Padding = new Padding(2, 0, 2, 4)
         };
 
         return [bottomAxis, topAxis];
     }
 
-    public static Axis[] BuildCategoryXAxis(IReadOnlyList<string> labels, double rotation = 0)
+    public static Axis[] BuildCategoryXAxis(
+        IReadOnlyList<string> labels,
+        bool isLineChart = false,
+        double rotation = 0)
     {
+        int count = labels.Count;
+        double minLimit = isLineChart ? 0 : -0.5;
+        double maxLimit = isLineChart ? Math.Max(1, count - 1) : Math.Max(0.5, count - 0.5);
+
         return
         [
             new Axis
             {
                 Labels = labels.ToArray(),
                 LabelsRotation = rotation,
+                MinLimit = minLimit,
+                MaxLimit = maxLimit,
                 MinStep = 1,
                 ForceStepToMin = true,
                 TextSize = 11,
                 LabelsPaint = MutedLabelPaint,
                 SeparatorsPaint = null,
                 TicksPaint = null,
-                ShowSeparatorLines = false
+                ShowSeparatorLines = false,
+                Padding = new Padding(2, 6, 2, 0)
             }
         ];
     }
 
-    public static Axis[] BuildCurrencyYAxis(string currency, bool privacyMode, double? minLimit = 0)
+    public static (Axis[] Axes, double MinY) BuildCurrencyYAxis(
+        string currency,
+        bool privacyMode,
+        double maxDataValue,
+        double minDataValue = 0)
     {
-        return
-        [
-            new Axis
-            {
-                MinLimit = minLimit,
-                TextSize = 11,
-                LabelsPaint = MutedLabelPaint,
-                SeparatorsPaint = DashedGridPaint,
-                ZeroPaint = AxisLinePaint,
-                Labeler = value => CurrencyFormatter.FormatChartAxisTick(value, currency, privacyMode)
-            }
-        ];
+        var (minY, maxY, step) = ComputeNiceBounds(Math.Min(0, minDataValue), Math.Max(1, maxDataValue), 4);
+        var axis = new Axis
+        {
+            MinLimit = minY,
+            MaxLimit = maxY,
+            MinStep = step,
+            ForceStepToMin = true,
+            TextSize = 11,
+            LabelsPaint = MutedLabelPaint,
+            SeparatorsPaint = DashedGridPaint,
+            ZeroPaint = AxisSpinePaint,
+            TicksPaint = AxisSpinePaint,
+            Padding = new Padding(0, 0, 6, 0),
+            Labeler = value => CurrencyFormatter.FormatChartAxisTick(value, currency, privacyMode)
+        };
+        return ([axis], minY);
     }
 
-    public static Axis[] BuildPercentYAxis()
+    public static (Axis[] Axes, double MinY) BuildPercentYAxis(double minDataPct, double maxDataPct)
     {
-        return
-        [
-            new Axis
-            {
-                TextSize = 11,
-                LabelsPaint = MutedLabelPaint,
-                SeparatorsPaint = DashedGridPaint,
-                ZeroPaint = AxisLinePaint,
-                Labeler = value => $"{value:0}%"
-            }
-        ];
+        if (Math.Abs(maxDataPct - minDataPct) < 0.01)
+        {
+            minDataPct = -2;
+            maxDataPct = 2;
+        }
+        var (minY, maxY, step) = ComputeNiceBounds(minDataPct, maxDataPct, 4);
+        var axis = new Axis
+        {
+            MinLimit = minY,
+            MaxLimit = maxY,
+            MinStep = step,
+            ForceStepToMin = true,
+            TextSize = 11,
+            LabelsPaint = MutedLabelPaint,
+            SeparatorsPaint = DashedGridPaint,
+            ZeroPaint = ZeroLinePaint,
+            TicksPaint = AxisSpinePaint,
+            Padding = new Padding(0, 0, 6, 0),
+            Labeler = value => $"{value:0}%"
+        };
+        return ([axis], minY);
+    }
+
+    public static (double Min, double Max, double Step) ComputeNiceBounds(double rawMin, double rawMax, int targetTicks)
+    {
+        double range = Math.Max(1e-6, rawMax - rawMin);
+        double roughStep = range / Math.Max(2, targetTicks);
+        double mag = Math.Pow(10, Math.Floor(Math.Log10(roughStep)));
+        double norm = roughStep / mag;
+
+        double niceNorm = norm switch
+        {
+            <= 1.0 => 1.0,
+            <= 2.0 => 2.0,
+            <= 2.5 => 2.5,
+            <= 4.0 => 4.0,
+            <= 5.0 => 5.0,
+            _ => 10.0
+        };
+
+        double step = niceNorm * mag;
+        double min = Math.Floor(rawMin / step) * step;
+        double max = Math.Ceiling(rawMax / step) * step;
+        if (Math.Abs(max - min) < step) max = min + step;
+
+        return (min, max, step);
     }
 }

@@ -86,21 +86,15 @@ public sealed partial class CategoriesViewModel : ViewModelBase
         });
     }
 
-    [RelayCommand]
-    private void MoveUp(CategoryRowViewModel row)
+    public void MoveCategory(int fromIndex, int toIndex)
     {
         var ids = Rows.Select(r => r.Category.Id).ToList();
-        if (row.Index <= 0 || row.Index >= ids.Count) return;
-        (ids[row.Index - 1], ids[row.Index]) = (ids[row.Index], ids[row.Index - 1]);
-        _finance.ReorderCategories(ids);
-    }
+        if (fromIndex < 0 || fromIndex >= ids.Count || toIndex < 0 || toIndex >= ids.Count || fromIndex == toIndex)
+            return;
 
-    [RelayCommand]
-    private void MoveDown(CategoryRowViewModel row)
-    {
-        var ids = Rows.Select(r => r.Category.Id).ToList();
-        if (row.Index < 0 || row.Index >= ids.Count - 1) return;
-        (ids[row.Index], ids[row.Index + 1]) = (ids[row.Index + 1], ids[row.Index]);
+        var id = ids[fromIndex];
+        ids.RemoveAt(fromIndex);
+        ids.Insert(toIndex, id);
         _finance.ReorderCategories(ids);
     }
 

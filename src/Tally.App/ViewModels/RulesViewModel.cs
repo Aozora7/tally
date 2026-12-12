@@ -228,21 +228,15 @@ public sealed partial class RulesViewModel : ViewModelBase
     [RelayCommand]
     private void SetActionType(string type) => SelectedActionType = type;
 
-    [RelayCommand]
-    private void MoveUp(RuleRowViewModel row)
+    public void MoveRule(int fromIndex, int toIndex)
     {
         var ids = Rows.Select(r => r.Rule.Id).ToList();
-        if (row.Index <= 0 || row.Index >= ids.Count) return;
-        (ids[row.Index - 1], ids[row.Index]) = (ids[row.Index], ids[row.Index - 1]);
-        _finance.ReorderRules(ids);
-    }
+        if (fromIndex < 0 || fromIndex >= ids.Count || toIndex < 0 || toIndex >= ids.Count || fromIndex == toIndex)
+            return;
 
-    [RelayCommand]
-    private void MoveDown(RuleRowViewModel row)
-    {
-        var ids = Rows.Select(r => r.Rule.Id).ToList();
-        if (row.Index < 0 || row.Index >= ids.Count - 1) return;
-        (ids[row.Index], ids[row.Index + 1]) = (ids[row.Index + 1], ids[row.Index]);
+        var id = ids[fromIndex];
+        ids.RemoveAt(fromIndex);
+        ids.Insert(toIndex, id);
         _finance.ReorderRules(ids);
     }
 

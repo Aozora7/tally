@@ -17,7 +17,7 @@
       </Grid>
 
       <!-- Period Selector Bar -->
-      <Border Background="{StaticResource SurfaceBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="6">
+      <Border Background="{StaticResource SurfaceBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="5">
         <ItemsControl ItemsSource="{Binding PeriodOptions}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
@@ -40,31 +40,14 @@
         </ItemsControl>
       </Border>
 
-      <!-- Multi-Series Line Chart + Legend -->
-      <StackPanel Spacing="8">
-        <controls:CartesianChartCard Series="{Binding ChartSeries}"
-                                     XAxes="{Binding ChartXAxes}"
-                                     YAxes="{Binding ChartYAxes}"
-                                     Sections="{Binding ChartSections}"
-                                     TooltipProvider="{Binding ChartTooltipProvider}"
-                                     ChartHeight="290" />
-
-        <ItemsControl ItemsSource="{Binding LegendItems}" HorizontalAlignment="Center">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="controls:ChartLegendItem">
-              <StackPanel Orientation="Horizontal" Spacing="6" Margin="10,2">
-                <Ellipse Width="8" Height="8" Fill="{Binding ColorBrush}" VerticalAlignment="Center" />
-                <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold" Foreground="{Binding ColorBrush}" VerticalAlignment="Center" />
-              </StackPanel>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
+      <!-- Multi-Series Line Chart with In-Card Legend -->
+      <controls:CartesianChartCard Series="{Binding ChartSeries}"
+                                   XAxes="{Binding ChartXAxes}"
+                                   YAxes="{Binding ChartYAxes}"
+                                   Sections="{Binding ChartSections}"
+                                   LegendItems="{Binding LegendItems}"
+                                   TooltipProvider="{Binding ChartTooltipProvider}"
+                                   ChartHeight="260" />
 
       <!-- Performance by Period Table -->
       <StackPanel Spacing="10">
@@ -85,7 +68,7 @@
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:PerfHeaderColumnViewModel">
                         <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" MinWidth="110" Margin="8,0">
-                          <Ellipse Width="8" Height="8" Fill="{Binding ColorBrush}" VerticalAlignment="Center" />
+                          <Ellipse Width="7" Height="7" Fill="{Binding ColorBrush}" VerticalAlignment="Center" />
                           <TextBlock Text="{Binding Ticker}" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
                         </StackPanel>
                       </DataTemplate>

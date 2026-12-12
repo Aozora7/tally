@@ -81,7 +81,6 @@ public sealed partial class SecurityPerformanceViewModel : ViewModelBase
     private readonly INotificationService _notifications;
 
     public ObservableCollection<PeriodOptionViewModel> PeriodOptions { get; } = [];
-    public ObservableCollection<ChartLegendItem> LegendItems { get; } = [];
     public ObservableCollection<PerfHeaderColumnViewModel> TableHeaders { get; } = [];
     public ObservableCollection<PerfTableRowViewModel> TableRows { get; } = [];
 
@@ -92,6 +91,7 @@ public sealed partial class SecurityPerformanceViewModel : ViewModelBase
     [ObservableProperty] private Axis[] _chartXAxes = [];
     [ObservableProperty] private Axis[] _chartYAxes = [];
     [ObservableProperty] private RectangularSection[] _chartSections = [];
+    [ObservableProperty] private ChartLegendItem[] _legendItems = [];
     [ObservableProperty] private Func<int, ChartTooltipData?>? _chartTooltipProvider;
 
     public SecurityPerformanceViewModel(
@@ -156,11 +156,10 @@ public sealed partial class SecurityPerformanceViewModel : ViewModelBase
             .GroupBy(p => p.SecurityId)
             .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
 
-        // Compute series per active security for selected period
         var perSecSeries = new List<(Security Sec, string Hex, IBrush Brush, Dictionary<string, double> PointMap)>();
         var timelineSet = new SortedSet<string>(StringComparer.Ordinal);
+        var legendList = new List<ChartLegendItem>();
 
-        LegendItems.Clear();
         TableHeaders.Clear();
 
         for (int i = 0; i < active.Count; i++)
@@ -168,7 +167,7 @@ public sealed partial class SecurityPerformanceViewModel : ViewModelBase
             var sec = active[i];
             var hex = ChartHelpers.SecurityPerformancePalette[i % ChartHelpers.SecurityPerformancePalette.Length];
             var brush = ChartHelpers.ParseBrush(hex);
-            LegendItems.Add(new ChartLegendItem(brush, sec.Ticker));
+            legendList.Add(new ChartLegendItem(brush, sec.Ticker));
             TableHeaders.Add(new PerfHeaderColumnViewModel(sec.Id, sec.Ticker, brush));
 
             dailyBySec.TryGetValue(sec.Id, out var daily);
@@ -190,9 +189,14 @@ public sealed partial class SecurityPerformanceViewModel : ViewModelBase
             perSecSeries.Add((sec, hex, brush, map));
         }
 
+        LegendItems = legendList.ToArray();
+
         var timeline = timelineSet.ToList();
         var liveSeries = new List<ISeries>(perSecSeries.Count);
         var alignedSeries = new List<(string Ticker, IBrush Brush, double?[] Values)>(perSecSeries.Count);
+
+        double minPct = 0, maxPct = 0;
+        bool hasAnyVal = false;
 
         foreach (var (sec, hex, brush, map) in perSecSeries)
         {
@@ -204,10 +208,15 @@ public sealed partial class SecurityPerformanceViewModel : ViewModelBase
                 {
                     vals[idx] = v;
                     lastKnown = v;
+                    if (!hasAnyVal) { minPct = maxPct = v; hasAnyVal = true; }
+                    else
+                    {
+                        if (v < minPct) minPct = v;
+                        if (v > maxPct) maxPct = v;
+                    }
                 }
                 else
                 {
-                    // Carry forward only once series has started (avoids gaps on misaligned holidays/timestamps)
                     vals[idx] = lastKnown;
                 }
             }
@@ -220,24 +229,31 @@ public sealed partial class SecurityPerformanceViewModel : ViewModelBase
                 Stroke = new SolidColorPaint(ChartHelpers.ParseSkColor(hex), 2),
                 Fill = null,
                 GeometrySize = 0,
-                LineSmoothness = 0.2
+                GeometryFill = null,
+                GeometryStroke = null,
+                IsHoverable = false,
+                LineSmoothness = 0.15
             });
         }
 
         ChartSeries = liveSeries.ToArray();
         var tickLabels = ChartTickCalculator.ComputeSecurityPerformanceTickLabels(timeline, SelectedPeriod);
-        ChartXAxes = ChartHelpers.BuildCategoryXAxis(tickLabels, rotation: 0);
-        ChartYAxes = ChartHelpers.BuildPercentYAxis();
+        ChartXAxes = ChartHelpers.BuildCategoryXAxis(tickLabels, isLineChart: true, rotation: 0);
+        var (yAxes, minY) = ChartHelpers.BuildPercentYAxis(minPct, maxPct);
+        ChartYAxes = yAxes;
 
-        // Shaded year bands for 3Y / 5Y
         if (SelectedPeriod is "3Y" or "5Y" && timeline.Count > 0)
         {
             var yearGroups = ChartTickCalculator.ComputeYearGroups(timeline);
-            ChartSections = ChartHelpers.BuildYearBandSections(yearGroups).ToArray();
+            ChartSections = ChartHelpers.BuildYearBandSections(
+                yearGroups,
+                minX: 0,
+                maxX: Math.Max(1, timeline.Count - 1),
+                minY: minY).ToArray();
         }
         else
         {
-            ChartSections = [];
+            ChartSections = ChartHelpers.BuildAxisSpineSections(minX: 0, minY: minY).ToArray();
         }
 
         var periodSnapshot = SelectedPeriod;
@@ -259,7 +275,6 @@ public sealed partial class SecurityPerformanceViewModel : ViewModelBase
             return rows.Count > 0 ? new ChartTooltipData(header, rows) : null;
         };
 
-        // Performance by Period Table
         var tableData = SecurityPerformance.ComputePeriodTable(
             active,
             _store.SecurityTransactions,

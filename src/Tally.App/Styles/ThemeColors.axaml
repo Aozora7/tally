@@ -65,7 +65,8 @@
 
   <!-- Fonts -->
   <FontFamily x:Key="UiFont">Inter, Segoe UI, sans-serif</FontFamily>
-  <FontFamily x:Key="MonoFont">JetBrains Mono, Cascadia Mono, Consolas, Courier New, monospace</FontFamily>
+  <FontFamily x:Key="NumFont">Inter, Segoe UI Variable Text, Segoe UI, sans-serif</FontFamily>
+  <FontFamily x:Key="MonoFont">Cascadia Code, Consolas, monospace</FontFamily>
 
   <!-- Fluent Theme Accent Overrides -->
   <Color x:Key="SystemAccentColor">#1791E8</Color>

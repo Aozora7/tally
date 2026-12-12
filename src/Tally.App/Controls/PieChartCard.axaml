@@ -9,16 +9,15 @@
       <lvc:PieChart Grid.Row="0"
                     Name="Chart"
                     Series="{Binding #Root.Series}"
-                    Height="{Binding #Root.ChartHeight}"
                     TooltipPosition="Hidden"
                     LegendPosition="Hidden"
-                    AnimationsSpeed="0:0:0.25"
+                    AnimationsSpeed="0:0:0.2"
                     Background="Transparent" />
 
-      <!-- Avalonia XAML Legend (crisp wrapping!) -->
+      <!-- Avalonia XAML Legend -->
       <ItemsControl Grid.Row="1"
                     ItemsSource="{Binding #Root.LegendItems}"
-                    Margin="0,10,0,0"
+                    Margin="0,8,0,2"
                     HorizontalAlignment="Center">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
@@ -27,9 +26,9 @@
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="controls:ChartLegendItem">
-            <StackPanel Orientation="Horizontal" Spacing="6" Margin="6,3">
-              <Border Width="10" Height="10" CornerRadius="2" Background="{Binding ColorBrush}" VerticalAlignment="Center" />
-              <TextBlock Text="{Binding Label}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" Spacing="5" Margin="6,2">
+              <Border Width="9" Height="9" CornerRadius="2" Background="{Binding ColorBrush}" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding Label}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
             </StackPanel>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
@@ -56,7 +55,7 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="controls:ChartTooltipRow">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                  <Ellipse Grid.Column="0" Width="8" Height="8" Fill="{Binding ColorBrush}" VerticalAlignment="Center" />
+                  <Ellipse Grid.Column="0" Width="7" Height="7" Fill="{Binding ColorBrush}" VerticalAlignment="Center" />
                   <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
                   <TextBlock Grid.Column="2" Text="{Binding FormattedValue}" Classes="mono" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                 </Grid>

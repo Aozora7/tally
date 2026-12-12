@@ -1,11 +1,10 @@
+using System.Globalization;
 using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using LiveChartsCore;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
-using SkiaSharp;
 using Tally.App.Controls;
 using Tally.Core.Domain;
 using Tally.Core.Stores;
@@ -16,12 +15,6 @@ public sealed partial class DashboardViewModel : ViewModelBase
 {
     private readonly FinanceStore _finance;
     private readonly SettingsStore _settings;
-
-    [ObservableProperty] private string _selectedRange = "All"; // All | ThisYear | Last12M
-
-    public bool IsRangeAll => SelectedRange == "All";
-    public bool IsRangeThisYear => SelectedRange == "ThisYear";
-    public bool IsRangeLast12M => SelectedRange == "Last12M";
 
     // KPI values
     [ObservableProperty] private string _totalIncomeDisplay = "$0.00";
@@ -41,6 +34,7 @@ public sealed partial class DashboardViewModel : ViewModelBase
     [ObservableProperty] private ISeries[] _yearlyCategorySeries = [];
     [ObservableProperty] private Axis[] _yearlyCategoryXAxes = [];
     [ObservableProperty] private Axis[] _yearlyCategoryYAxes = [];
+    [ObservableProperty] private RectangularSection[] _yearlyCategorySections = [];
     [ObservableProperty] private Func<int, ChartTooltipData?>? _yearlyCategoryTooltipProvider;
 
     // Chart 3: Category Breakdown Donut
@@ -60,16 +54,6 @@ public sealed partial class DashboardViewModel : ViewModelBase
 
     public override void OnNavigatedTo() => Refresh();
 
-    [RelayCommand]
-    private void SetRange(string range)
-    {
-        SelectedRange = range;
-        OnPropertyChanged(nameof(IsRangeAll));
-        OnPropertyChanged(nameof(IsRangeThisYear));
-        OnPropertyChanged(nameof(IsRangeLast12M));
-        Refresh();
-    }
-
     private void Refresh()
     {
         Dispatcher.UIThread.Post(BuildDashboard);
@@ -79,37 +63,24 @@ public sealed partial class DashboardViewModel : ViewModelBase
     {
         var currency = _settings.Currency;
         var privacy = _settings.PrivacyMode;
-        var today = DateOnly.FromDateTime(DateTime.Now);
-
-        string? startDate = SelectedRange switch
-        {
-            "ThisYear" => $"{today.Year:D4}-01-01",
-            "Last12M" => today.AddMonths(-12).ToString("yyyy-MM-dd"),
-            _ => null
-        };
-
         var txns = _finance.Transactions;
         var cats = _finance.Categories;
 
         // 1. KPIs
-        var summary = TransactionAnalytics.ComputeTransactionSummary(txns, cats, startDate, null);
+        var summary = TransactionAnalytics.ComputeTransactionSummary(txns, cats);
         TotalIncomeDisplay = CurrencyFormatter.FormatCents(summary.TotalIncomeCents, currency, false, privacy);
         TotalExpensesDisplay = CurrencyFormatter.FormatCents(summary.TotalExpensesCents, currency, false, privacy);
         NetCashflowDisplay = CurrencyFormatter.FormatCents(summary.NetCents, currency, false, privacy);
         NetCashflowBrush = summary.NetCents >= 0
             ? ChartHelpers.ParseBrush("#2D8E50")
             : ChartHelpers.ParseBrush("#E05252");
-        TransactionCountDisplay = summary.TransactionCount.ToString("N0");
-
-        var filteredTxns = startDate is null
-            ? txns
-            : txns.Where(t => string.CompareOrdinal(t.Date, startDate) >= 0).ToList();
+        TransactionCountDisplay = summary.TransactionCount.ToString("N0", CultureInfo.InvariantCulture);
 
         // 2. Monthly Expenses by Type
-        BuildMonthlyExpensesChart(filteredTxns, cats, currency, privacy);
+        BuildMonthlyExpensesChart(txns, cats, currency, privacy);
 
         // 3. Yearly Category Spending & Donut (top 8)
-        BuildCategoryCharts(filteredTxns, cats, currency, privacy);
+        BuildCategoryCharts(txns, cats, currency, privacy);
     }
 
     private void BuildMonthlyExpensesChart(
@@ -125,6 +96,13 @@ public sealed partial class DashboardViewModel : ViewModelBase
         var cyclicalVals = monthly.Select(m => Math.Max(0.0, -m.CyclicalCents / 100.0)).ToArray();
         var irregularVals = monthly.Select(m => Math.Max(0.0, -m.IrregularCents / 100.0)).ToArray();
 
+        double maxStack = 0;
+        for (int i = 0; i < monthly.Count; i++)
+        {
+            double s = fixedVals[i] + cyclicalVals[i] + irregularVals[i];
+            if (s > maxStack) maxStack = s;
+        }
+
         MonthlyExpensesSeries =
         [
             new StackedColumnSeries<double>
@@ -132,31 +110,39 @@ public sealed partial class DashboardViewModel : ViewModelBase
                 Name = "Fixed",
                 Values = fixedVals,
                 Fill = new SolidColorPaint(ChartHelpers.ParseSkColor("#B33030")),
-                Padding = 1,
-                MaxBarWidth = 14
+                Padding = 0.5,
+                MaxBarWidth = 10,
+                IsHoverable = false
             },
             new StackedColumnSeries<double>
             {
                 Name = "Cyclical",
                 Values = cyclicalVals,
                 Fill = new SolidColorPaint(ChartHelpers.ParseSkColor("#1791E8")),
-                Padding = 1,
-                MaxBarWidth = 14
+                Padding = 0.5,
+                MaxBarWidth = 10,
+                IsHoverable = false
             },
             new StackedColumnSeries<double>
             {
                 Name = "Irregular",
                 Values = irregularVals,
                 Fill = new SolidColorPaint(ChartHelpers.ParseSkColor("#2D8E50")),
-                Padding = 1,
-                MaxBarWidth = 14
+                Padding = 0.5,
+                MaxBarWidth = 10,
+                IsHoverable = false
             }
         ];
 
         var groups = ChartTickCalculator.ComputeYearGroups(yearMonths);
-        MonthlyExpensesXAxes = ChartHelpers.BuildMonthlyDualXAxes(yearMonths);
-        MonthlyExpensesYAxes = ChartHelpers.BuildCurrencyYAxis(currency, privacy, minLimit: 0);
-        MonthlyExpensesSections = ChartHelpers.BuildYearBandSections(groups).ToArray();
+        MonthlyExpensesXAxes = ChartHelpers.BuildMonthlyDualXAxes(yearMonths, isLineChart: false);
+        var (yAxes, minY) = ChartHelpers.BuildCurrencyYAxis(currency, privacy, maxStack);
+        MonthlyExpensesYAxes = yAxes;
+        MonthlyExpensesSections = ChartHelpers.BuildYearBandSections(
+            groups,
+            minX: -0.5,
+            maxX: Math.Max(0.5, yearMonths.Count - 0.5),
+            minY: minY).ToArray();
 
         var fixedBrush = ChartHelpers.ParseBrush("#B33030");
         var cycBrush = ChartHelpers.ParseBrush("#1791E8");
@@ -197,6 +183,7 @@ public sealed partial class DashboardViewModel : ViewModelBase
 
         var seriesList = new List<ISeries>(spending.Count);
         var perCatValues = new List<(string Name, IBrush Brush, double[] Values)>(spending.Count);
+        var yearTotals = new double[allYears.Count];
 
         for (int i = 0; i < spending.Count; i++)
         {
@@ -204,6 +191,7 @@ public sealed partial class DashboardViewModel : ViewModelBase
             var hex = ChartHelpers.DashboardCategoryPalette[i % ChartHelpers.DashboardCategoryPalette.Length];
             var yearLookup = cat.YearlyBreakdown.ToDictionary(y => y.Year, y => Math.Max(0.0, y.SpendingCents / 100.0));
             var vals = allYears.Select(y => yearLookup.TryGetValue(y, out var v) ? v : 0.0).ToArray();
+            for (int yIdx = 0; yIdx < vals.Length; yIdx++) yearTotals[yIdx] += vals[yIdx];
 
             perCatValues.Add((cat.CategoryName, ChartHelpers.ParseBrush(hex), vals));
             seriesList.Add(new StackedColumnSeries<double>
@@ -211,13 +199,18 @@ public sealed partial class DashboardViewModel : ViewModelBase
                 Name = cat.CategoryName,
                 Values = vals,
                 Fill = new SolidColorPaint(ChartHelpers.ParseSkColor(hex)),
-                MaxBarWidth = 52
+                Padding = 4,
+                MaxBarWidth = 64,
+                IsHoverable = false
             });
         }
 
+        double maxYearTotal = yearTotals.Length > 0 ? yearTotals.Max() : 1;
         YearlyCategorySeries = seriesList.ToArray();
-        YearlyCategoryXAxes = ChartHelpers.BuildCategoryXAxis(allYears);
-        YearlyCategoryYAxes = ChartHelpers.BuildCurrencyYAxis(currency, privacy, minLimit: 0);
+        YearlyCategoryXAxes = ChartHelpers.BuildCategoryXAxis(allYears, isLineChart: false);
+        var (yAxes, minY) = ChartHelpers.BuildCurrencyYAxis(currency, privacy, maxYearTotal);
+        YearlyCategoryYAxes = yAxes;
+        YearlyCategorySections = ChartHelpers.BuildAxisSpineSections(minX: -0.5, minY: minY).ToArray();
 
         YearlyCategoryTooltipProvider = idx =>
         {

@@ -4,7 +4,6 @@ using Avalonia.Input;
 using Avalonia.Media;
 using LiveChartsCore;
 using LiveChartsCore.Drawing;
-using LiveChartsCore.Measure;
 using LiveChartsCore.SkiaSharpView;
 
 namespace Tally.App.Controls;
@@ -24,10 +23,23 @@ public partial class CartesianChartCard : UserControl
         AvaloniaProperty.Register<CartesianChartCard, IEnumerable<RectangularSection>?>(nameof(Sections));
 
     public static readonly StyledProperty<double> ChartHeightProperty =
-        AvaloniaProperty.Register<CartesianChartCard, double>(nameof(ChartHeight), 280);
+        AvaloniaProperty.Register<CartesianChartCard, double>(nameof(ChartHeight), double.NaN);
 
     public static readonly StyledProperty<Func<int, ChartTooltipData?>?> TooltipProviderProperty =
         AvaloniaProperty.Register<CartesianChartCard, Func<int, ChartTooltipData?>?>(nameof(TooltipProvider));
+
+    public static readonly StyledProperty<IEnumerable<ChartLegendItem>?> LegendItemsProperty =
+        AvaloniaProperty.Register<CartesianChartCard, IEnumerable<ChartLegendItem>?>(nameof(LegendItems));
+
+    public static readonly DirectProperty<CartesianChartCard, bool> HasLegendProperty =
+        AvaloniaProperty.RegisterDirect<CartesianChartCard, bool>(nameof(HasLegend), o => o.HasLegend);
+
+    private bool _hasLegend;
+    public bool HasLegend
+    {
+        get => _hasLegend;
+        private set => SetAndRaise(HasLegendProperty, ref _hasLegend, value);
+    }
 
     public IEnumerable<ISeries>? Series
     {
@@ -65,7 +77,21 @@ public partial class CartesianChartCard : UserControl
         set => SetValue(TooltipProviderProperty, value);
     }
 
+    public IEnumerable<ChartLegendItem>? LegendItems
+    {
+        get => GetValue(LegendItemsProperty);
+        set => SetValue(LegendItemsProperty, value);
+    }
+
     private readonly ChartTooltipViewModel _tooltipVm = new();
+
+    static CartesianChartCard()
+    {
+        LegendItemsProperty.Changed.AddClassHandler<CartesianChartCard>((card, _) =>
+        {
+            card.HasLegend = card.LegendItems is not null && card.LegendItems.Any();
+        });
+    }
 
     public CartesianChartCard()
     {
@@ -85,22 +111,27 @@ public partial class CartesianChartCard : UserControl
         }
 
         var pos = e.GetPosition(Chart);
-        var points = Chart.GetPointsAt(new LvcPointD(pos.X, pos.Y), FindingStrategy.CompareOnlyX);
-
-        int? hoveredIndex = null;
-        foreach (var pt in points)
-        {
-            hoveredIndex = (int)Math.Round(pt.Coordinate.SecondaryValue);
-            break;
-        }
-
-        if (!hoveredIndex.HasValue)
+        var core = Chart.CoreChart;
+        if (core is null)
         {
             HideTooltip();
             return;
         }
 
-        var data = provider(hoveredIndex.Value);
+        // Only show tooltip when pointer is inside the plot draw margin
+        var marginLoc = core.DrawMarginLocation;
+        var marginSize = core.DrawMarginSize;
+        if (pos.X < marginLoc.X || pos.X > marginLoc.X + marginSize.Width ||
+            pos.Y < marginLoc.Y || pos.Y > marginLoc.Y + marginSize.Height)
+        {
+            HideTooltip();
+            return;
+        }
+
+        var dataPt = Chart.ScalePixelsToData(new LvcPointD(pos.X, pos.Y));
+        int hoveredIndex = (int)Math.Round(dataPt.X);
+
+        var data = provider(hoveredIndex);
         if (data is null || data.Rows.Count == 0)
         {
             HideTooltip();
@@ -110,7 +141,6 @@ public partial class CartesianChartCard : UserControl
         _tooltipVm.Update(data);
         TooltipBorder.IsVisible = true;
 
-        // Position tooltip smoothly and clamp inside host bounds
         var hostPos = e.GetPosition(ChartHost);
         double hostW = ChartHost.Bounds.Width;
         double hostH = ChartHost.Bounds.Height;
