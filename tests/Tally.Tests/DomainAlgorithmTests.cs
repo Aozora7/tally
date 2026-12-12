@@ -1,0 +1,387 @@
+using Tally.Core.Domain;
+using Tally.Core.Models;
+using Tally.Core.Services;
+
+namespace Tally.Tests;
+
+public sealed class DomainAlgorithmTests
+{
+    #region CurrencyFormatter & SecuritiesMath
+
+    [Fact]
+    public void CurrencyFormatter_FormatsMoneyAxisAndPrivacyCorrectly()
+    {
+        Assert.Equal("$1,234.56", CurrencyFormatter.FormatCents(123456, "$"));
+        Assert.Equal("-$50.00", CurrencyFormatter.FormatCents(-5000, "$"));
+        Assert.Equal("€1,235", CurrencyFormatter.FormatCents(123456, "€", noCents: true));
+        Assert.Equal("€XXXX.XX", CurrencyFormatter.FormatCents(123456, "€", privacyMode: true));
+        Assert.Equal("€XXXX", CurrencyFormatter.FormatCents(123456, "€", noCents: true, privacyMode: true));
+
+        Assert.Equal("$XXXX", CurrencyFormatter.FormatChartAxisTick(5000, "$", privacyMode: true));
+        Assert.Equal("$500", CurrencyFormatter.FormatChartAxisTick(500, "$"));
+        Assert.Equal("$1.5k", CurrencyFormatter.FormatChartAxisTick(1500, "$"));
+        Assert.Equal("$12k", CurrencyFormatter.FormatChartAxisTick(12400, "$"));
+        Assert.Equal("$1.5M", CurrencyFormatter.FormatChartAxisTick(1_500_000, "$"));
+        Assert.Equal("$12M", CurrencyFormatter.FormatChartAxisTick(12_300_000, "$"));
+        Assert.Equal("-€2.5k", CurrencyFormatter.FormatChartAxisTick(-2500, "€"));
+    }
+
+    [Fact]
+    public void SecuritiesMath_ScalesBy10000_AndComputesExactFeeInclusiveCostAndProceeds()
+    {
+        Assert.Equal(40_000L, SecuritiesMath.ToScaledUnits(4m));
+        Assert.Equal(105_000L, SecuritiesMath.ToScaledPrice(10.50m));
+        Assert.Equal("4.25", SecuritiesMath.UnitsToDisplay(42_500L));
+        Assert.Equal("XXXX", SecuritiesMath.UnitsToDisplay(42_500L, privacyMode: true));
+        Assert.Equal("$10.5000", SecuritiesMath.PriceToDisplay(105_000L, "$"));
+
+        var buy = new SecurityTransaction
+        {
+            Id = "1",
+            Date = "2026-01-15",
+            Type = SecurityTransactionType.Buy,
+            SecurityId = "s1",
+            Units = 100_000L,       // 10 units
+            PricePerUnit = 500_000L, // $50.0000
+            Fees = 25_000L          // $2.5000
+        };
+        // 10 * 50 + 2.50 = $502.50 -> 50250 cents
+        Assert.Equal(50_250L, SecuritiesMath.TxnCostCents(buy));
+        // Proceeds if sold: 10 * 50 - 2.50 = $497.50 -> 49750 cents
+        Assert.Equal(49_750L, SecuritiesMath.TxnProceedsCents(buy));
+    }
+
+    #endregion
+
+    #region BankCsvParser & SecuritiesCsvParser
+
+    [Fact]
+    public void BankCsvParser_DetectsHeadersColumnsDatesAmounts_IgnoresIgnoredCols_AndDeduplicates()
+    {
+        var csv = """
+        Statement Export
+        Account: Checking
+
+        Date;Merchant;Notes;Extra;Amount
+        29.02.2024;Coffee Shop;Morning;IGNORE_ME;-4,50 €
+        2024/3/1;Employer;Salary;IGNORE_ME;1.234,56 €
+        03/02/2024;Hardware;Tools;IGNORE_ME;-1,234
+        29.02.2024;Coffee Shop;Morning;IGNORE_ME;-4,50 €
+        29.02.2025;Invalid Leap;Bad;IGNORE_ME;-10,00
+        """;
+
+        var parsed = BankCsvParser.ParseRaw(csv);
+        Assert.Equal(";", parsed.Delimiter);
+        Assert.Equal(2, parsed.HeaderRowIndex);
+        Assert.Equal(BankCsvField.Date, parsed.Columns[0].SuggestedField);
+        Assert.Equal(BankCsvField.Amount, parsed.Columns[4].SuggestedField);
+
+        var mapping = new[]
+        {
+            BankCsvField.Date,
+            BankCsvField.Description,
+            BankCsvField.Description,
+            BankCsvField.Ignore,
+            BankCsvField.Amount
+        };
+
+        var preview = BankCsvParser.MapAndPreview(parsed.DataRows, mapping, [], []);
+        Assert.Equal(3, preview.ValidNewRows.Count);
+        Assert.Single(preview.DuplicateRows);
+        Assert.Single(preview.InvalidRows); // 29.02.2025 is not a leap year
+
+        Assert.Equal("2024-02-29", preview.ValidNewRows[0].Date);
+        Assert.Equal(-450L, preview.ValidNewRows[0].AmountCents);
+        Assert.Equal("Coffee Shop | Morning", preview.ValidNewRows[0].Description);
+        Assert.DoesNotContain("IGNORE_ME", preview.ValidNewRows[0].Description);
+
+        Assert.Equal("2024-03-01", preview.ValidNewRows[1].Date);
+        Assert.Equal(123456L, preview.ValidNewRows[1].AmountCents);
+
+        // "-1,234" must be -$1,234.00 = -123400 cents (fixes v1 bug!)
+        Assert.Equal("2024-03-02", preview.ValidNewRows[2].Date);
+        Assert.Equal(-123400L, preview.ValidNewRows[2].AmountCents);
+    }
+
+    [Fact]
+    public void SecuritiesCsvParser_ParsesTradesAndIdentifiesNewTickers()
+    {
+        var tsv = "Date\tType\tStock\tUnits\tPrice\tFees\n" +
+                  "2026-01-10\tBuy\tETF1.DE\t10.5\t100.25\t1.50\n" +
+                  "15.02.2026\tsell\tETF2.AS\t5\t50\t\n";
+
+        var existing = new[] { new Security { Id = "s1", Ticker = "ETF1.DE" } };
+        var res = SecuritiesCsvParser.Parse(tsv, existing);
+
+        Assert.Empty(res.Errors);
+        Assert.Equal(2, res.ValidRows.Count);
+        Assert.Equal(["ETF2.AS"], res.NewTickers);
+        Assert.Equal(105_000L, res.ValidRows[0].Units);
+        Assert.Equal(1_002_500L, res.ValidRows[0].PricePerUnit);
+        Assert.Equal(15_000L, res.ValidRows[0].Fees);
+        Assert.Equal("2026-02-15", res.ValidRows[1].Date);
+        Assert.Equal(SecurityTransactionType.Sell, res.ValidRows[1].Type);
+        Assert.Equal(0L, res.ValidRows[1].Fees);
+    }
+
+    #endregion
+
+    #region RulesEngine
+
+    [Fact]
+    public void RulesEngine_ValidatesMatchesPrioritizesAndApplies()
+    {
+        var invalidRule = new Rule { Id = "r0", Name = "", SortOrder = 0 };
+        Assert.NotNull(RulesEngine.ValidateRule(invalidRule));
+
+        var r1 = new Rule
+        {
+            Id = "r1",
+            Name = "Coffee",
+            SortOrder = 0,
+            MatchPattern = "coffee",
+            MatchMinAmount = -1000,
+            MatchMaxAmount = -100,
+            ActionCategoryId = "cat-food"
+        };
+        var r2 = new Rule
+        {
+            Id = "r2",
+            Name = "Fallback Delete",
+            SortOrder = 1,
+            MatchPattern = "coffee",
+            ActionDelete = true
+        };
+
+        Assert.Null(RulesEngine.ValidateRule(r1));
+        Assert.Null(RulesEngine.ValidateRule(r2));
+
+        var triage = new List<TriageTransaction>
+        {
+            new() { Id = "t1", Date = "2026-01-05", Amount = -500, Description = "Morning COFFEE" },
+            new() { Id = "t2", Date = "2026-01-06", Amount = -5000, Description = "Bulk Coffee Machine" }
+        };
+
+        var preview = RulesEngine.PreviewForTriage([r2, r1], triage); // unsorted input tests SortOrder priority
+        Assert.Equal(1, preview.UpdateCount);
+        Assert.Equal(1, preview.DeleteCount);
+        Assert.Equal("r1", preview.Items.First(i => i.TransactionId == "t1").MatchedRule.Id);
+        Assert.Equal("r2", preview.Items.First(i => i.TransactionId == "t2").MatchedRule.Id);
+
+        var applied = RulesEngine.ComputeTriageApply(preview, triage, [], "acc-1");
+        Assert.Equal(2, applied.TriageIdsToDelete.Count);
+        Assert.Single(applied.TransactionsToAdd);
+        Assert.Equal("cat-food", applied.TransactionsToAdd[0].CategoryId);
+    }
+
+    #endregion
+
+    #region Analytics & Pivot Tables
+
+    [Fact]
+    public void AnalyticsAndPivot_HandlesRefundsWithoutMathAbs_Transfers_AndExcludedCategories()
+    {
+        var cats = new[]
+        {
+            new Category { Id = "inc", Name = "Salary", Type = CategoryType.Income, SortOrder = 0 },
+            new Category { Id = "fix", Name = "Rent", Type = CategoryType.Fixed, SortOrder = 1 },
+            new Category { Id = "cyc", Name = "Shopping", Type = CategoryType.Cyclical, SortOrder = 2 },
+            new Category { Id = "exc", Name = "Tax Pass-through", Type = CategoryType.Irregular, SortOrder = 3, ExcludeFromReports = true }
+        };
+        var accs = new[]
+        {
+            new Account { Id = "a1", Name = "Checking", IsDefault = true },
+            new Account { Id = "a2", Name = "Savings" }
+        };
+        var txns = new[]
+        {
+            new Transaction { Id = "1", Date = "2026-01-05", Amount = 300_000, Description = "Pay", AccountId = "a1", CategoryId = "inc" },
+            new Transaction { Id = "2", Date = "2026-01-10", Amount = -100_000, Description = "Rent", AccountId = "a1", CategoryId = "fix" },
+            new Transaction { Id = "3", Date = "2026-01-12", Amount = -20_000, Description = "Shoes", AccountId = "a1", CategoryId = "cyc" },
+            new Transaction { Id = "4", Date = "2026-01-15", Amount = 5_000, Description = "Shoes Refund", AccountId = "a1", CategoryId = "cyc" },
+            new Transaction { Id = "5", Date = "2026-01-20", Amount = -50_000, Description = "To Savings", AccountId = "a1", TransferAccountId = "a2" },
+            new Transaction { Id = "6", Date = "2026-01-25", Amount = -99_999, Description = "Excluded", AccountId = "a1", CategoryId = "exc" }
+        };
+
+        // Account balances include ALL transactions (including transfers & excluded)
+        var balances = TransactionAnalytics.ComputeAccountBalances(txns, accs);
+        Assert.Equal(300_000 - 100_000 - 20_000 + 5_000 - 50_000 - 99_999, balances[0].BalanceCents);
+        Assert.Equal(50_000, balances[1].BalanceCents);
+
+        // Summary excludes transfers and ExcludeFromReports; refund reduces expenses!
+        var summary = TransactionAnalytics.ComputeTransactionSummary(txns, cats);
+        Assert.Equal(300_000, summary.TotalIncomeCents);
+        Assert.Equal(-115_000, summary.TotalExpensesCents); // -100k - 20k + 5k
+        Assert.Equal(185_000, summary.NetCents);
+
+        // Yearly category spending: Shopping = 20000 - 5000 = 15000 (refund subtracted!)
+        var spending = TransactionAnalytics.ComputeYearlyCategorySpending(txns, cats);
+        Assert.Equal(2, spending.Count);
+        Assert.Equal(100_000, spending[0].TotalSpendingCents); // Rent
+        Assert.Equal(15_000, spending[1].TotalSpendingCents);  // Shopping
+
+        // Pivot table
+        var yearly = PivotTableCalculator.ComputeYearlyPivotTable(txns, cats);
+        Assert.Single(yearly);
+        Assert.Equal(300_000, yearly[0].IncomeCents);
+        Assert.Equal(-100_000, yearly[0].FixedCents);
+        Assert.Equal(-15_000, yearly[0].CyclicalCents); // signed sum with refund
+        Assert.Equal(185_000, yearly[0].TotalCents);
+    }
+
+    #endregion
+
+    #region Portfolio & Security Performance
+
+    [Fact]
+    public void PortfolioPerformance_ComputesCheckpointsModifiedDietzTwrAndDrawdown()
+    {
+        var secs = new[] { new Security { Id = "s1", Ticker = "AAA.DE" } };
+        var trades = new[]
+        {
+            new SecurityTransaction
+            {
+                Id = "t1", Date = "2026-01-05", Type = SecurityTransactionType.Buy,
+                SecurityId = "s1", Units = 100_000, PricePerUnit = 1_000_000, Fees = 0 // 10 @ $100 = $1000
+            }
+        };
+        var prices = new[]
+        {
+            new SecurityPriceCacheEntry { Id = "s1_2026-01", SecurityId = "s1", YearMonth = "2026-01", Price = 1_000_000, Final = true }, // $1000
+            new SecurityPriceCacheEntry { Id = "s1_2026-02", SecurityId = "s1", YearMonth = "2026-02", Price = 1_200_000, Final = true }, // $1200 (+20%)
+            new SecurityPriceCacheEntry { Id = "s1_2026-03", SecurityId = "s1", YearMonth = "2026-03", Price = 900_000, Final = true },   // $900 (-25% from peak)
+            new SecurityPriceCacheEntry { Id = "s1_2026-04", SecurityId = "s1", YearMonth = "2026-04", Price = 1_100_000, Final = false } // $1100
+        };
+
+        var perf = PortfolioPerformance.Compute(secs, trades, prices, new DateOnly(2026, 4, 15));
+        Assert.Equal(4, perf.Checkpoints.Count);
+        Assert.Equal(100_000L, perf.NetInvestedCents);
+        Assert.Equal(110_000L, perf.CurrentValueCents);
+        Assert.Equal(10_000L, perf.TotalGainLossCents);
+        Assert.Equal(0.10, perf.TotalGainLossPct!.Value, 6);
+        Assert.Equal(0.10, perf.TwrOverTime[^1].Twr, 6);
+        Assert.Equal(-0.25, perf.MaxDrawdown, 6);
+    }
+
+    [Fact]
+    public void SecurityPerformance_RespectsInceptionDateAndIntradaySeries()
+    {
+        var daily = new[]
+        {
+            new SecurityPerformancePrice { SecurityId = "s1", Date = "2025-12-31", Price = 1_000_000 },
+            new SecurityPerformancePrice { SecurityId = "s1", Date = "2026-06-01", Price = 1_150_000 }
+        };
+
+        // Inception after boundary -> empty
+        var empty = SecurityPerformance.NormalizedFromBoundary(daily, "2026-01-01", "2026-06-01", inceptionDate: "2026-02-01");
+        Assert.Empty(empty);
+
+        // Valid boundary
+        var series = SecurityPerformance.NormalizedFromBoundary(daily, "2026-01-01", "2026-06-01", inceptionDate: "2020-01-01");
+        Assert.Equal(2, series.Count);
+        Assert.Equal(0.0, series[0].ReturnFraction, 6);
+        Assert.Equal(0.15, series[1].ReturnFraction, 6);
+
+        // Intraday 1D series
+        var ts1 = new DateTimeOffset(2026, 6, 2, 10, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
+        var ts2 = new DateTimeOffset(2026, 6, 2, 15, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
+        var intraday = new[]
+        {
+            new SecurityPerformanceIntradayPrice { SecurityId = "s1", Timestamp = ts1, Price = 1_173_000 },
+            new SecurityPerformanceIntradayPrice { SecurityId = "s1", Timestamp = ts2, Price = 1_265_000 }
+        };
+        var oneDay = SecurityPerformance.ComputeSeriesForPeriod("1D", daily, intraday, "2020-01-01", new DateOnly(2026, 6, 2));
+        Assert.Equal(3, oneDay.Count);
+        // Baseline is 2026-06-01 daily price 1_150_000 -> 1_265_000 / 1_150_000 - 1 = +0.10
+        Assert.Equal(0.10, oneDay[^1].ReturnFraction, 6);
+    }
+
+    #endregion
+
+    #region AllocationSolver & ChartTickCalculator
+
+    [Fact]
+    public void AllocationSolver_SolvesLinearEquationsAndRecommendsRebalance()
+    {
+        var rules = new[]
+        {
+            "Total * 0.85 = (EQ1.DE + EQ2.DE + EQ3.AS)",
+            "Total * 0.15 = BOND.DE",
+            "(EQ1.DE + EQ2.DE + EQ3.AS) * 0.112 = EQ3.AS",
+            "(EQ1.DE + EQ2.DE + EQ3.AS) * 0.647 = EQ1.DE"
+        };
+        var tickers = new[] { "EQ1.DE", "EQ2.DE", "EQ3.AS", "BOND.DE" };
+
+        var solved = AllocationSolver.Solve(rules, tickers);
+        Assert.True(solved.Success, solved.Error);
+        Assert.Equal(0.15, solved.Targets["BOND.DE"], 6);
+        Assert.Equal(0.85 * 0.112, solved.Targets["EQ3.AS"], 6);
+        Assert.Equal(0.85 * 0.647, solved.Targets["EQ1.DE"], 6);
+        Assert.Equal(0.85 * (1 - 0.112 - 0.647), solved.Targets["EQ2.DE"], 6);
+
+        // Underdetermined & inconsistent checks
+        Assert.False(AllocationSolver.Solve(["Total * 0.5 = EQ1.DE", "EQ2.DE + EQ3.AS = EQ2.DE + EQ3.AS"], tickers).Success);
+        Assert.False(AllocationSolver.Solve(["Total * 0.6 = EQ1.DE", "Total * 0.6 = BOND.DE"], tickers).Success);
+
+        // Rebalance recommendation
+        var holdings = new List<HoldingSnapshot>
+        {
+            new("EQ1.DE", 600_000),
+            new("EQ2.DE", 200_000),
+            new("EQ3.AS", 100_000),
+            new("BOND.DE", 100_000) // Underweight (10% vs 15% target)
+        };
+        var buyRec = AllocationSolver.ComputeRebalanceRecommendation(holdings, solved.Targets, 50_000);
+        Assert.NotNull(buyRec);
+        Assert.True(buyRec.IsBuy);
+        Assert.Equal("BOND.DE", buyRec.Ticker);
+
+        // Withdrawal exceeding holding value must skip that security
+        var sellRec = AllocationSolver.ComputeRebalanceRecommendation(holdings, solved.Targets, -150_000);
+        Assert.NotNull(sellRec);
+        Assert.False(sellRec.IsBuy);
+        Assert.NotEqual("BOND.DE", sellRec.Ticker);
+        Assert.NotEqual("EQ3.AS", sellRec.Ticker);
+    }
+
+    [Fact]
+    public void ChartTickCalculator_ComputesYearBandsAndCalendarAlignedTicks()
+    {
+        var months = PortfolioCheckpoints.GenerateMonthSequence("2024-01", "2026-12"); // 36 months (<= 48 -> step 2)
+        var groups = ChartTickCalculator.ComputeYearGroups(months);
+        Assert.Equal(3, groups.Count);
+        Assert.Equal(0, groups[0].StartIndex);
+        Assert.Equal(11, groups[0].EndIndex);
+
+        var monthLabels = ChartTickCalculator.ComputeMonthTickLabels(months);
+        Assert.Equal("Jan", monthLabels[0]);
+        Assert.Equal("", monthLabels[1]);
+        Assert.Equal("Mar", monthLabels[2]);
+
+        var yearLabels = ChartTickCalculator.ComputeYearTickLabels(months, groups);
+        Assert.Equal("2024", yearLabels[5]);
+        Assert.Equal("2025", yearLabels[17]);
+        Assert.Equal("2026", yearLabels[29]);
+    }
+
+    [Fact]
+    public void YahooFinanceClient_FiltersIsolatedZeroVolumeSpikeBars()
+    {
+        var bars = new List<YahooDailyBar>
+        {
+            new(1700000000, 100, 101, 99, 100.0, 5000),
+            new(1700086400, 150, 150, 150, 150.0, 0),    // Isolated flat zero-vol +50% spike -> invalid
+            new(1700172800, 101, 102, 100, 101.0, 4800),
+            new(1700259200, 150, 150, 150, 150.0, 1000), // Non-zero volume -> valid
+            new(1700345600, 102, 103, 101, 102.0, 4900)
+        };
+
+        Assert.False(YahooFinanceClient.IsIsolatedInvalidDailyBar(bars, 0));
+        Assert.True(YahooFinanceClient.IsIsolatedInvalidDailyBar(bars, 1));
+        Assert.False(YahooFinanceClient.IsIsolatedInvalidDailyBar(bars, 2));
+        Assert.False(YahooFinanceClient.IsIsolatedInvalidDailyBar(bars, 3));
+        Assert.False(YahooFinanceClient.IsIsolatedInvalidDailyBar(bars, 4));
+    }
+
+    #endregion
+}
