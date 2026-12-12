@@ -34,6 +34,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] private int _backupCount = 7;
     [ObservableProperty] private string _lastSyncedText = "Never synced";
     [ObservableProperty] private bool _isSyncBusy;
+    [ObservableProperty] private bool _isConnectingDrive;
 
     public bool IsFontXs => SelectedFontSize == "xs";
     public bool IsFontSm => SelectedFontSize == "sm";
@@ -42,6 +43,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
     public bool IsFontXl => SelectedFontSize == "xl";
 
     public event Func<Task>? ConnectDriveRequested;
+    public event Action? CancelConnectDriveRequested;
     public event Func<Task>? DisconnectDriveRequested;
     public event Func<Task>? SyncNowRequested;
     public event Func<Task>? ViewBackupsRequested;
@@ -296,10 +298,12 @@ public sealed partial class SettingsViewModel : ViewModelBase
         {
             await ConnectDriveRequested.Invoke();
         }
-        else
-        {
-            _notifications.ShowInfo("Google Drive", "Google Drive OAuth will be connected in Phase 7.");
-        }
+    }
+
+    [RelayCommand]
+    private void CancelConnectDrive()
+    {
+        CancelConnectDriveRequested?.Invoke();
     }
 
     [RelayCommand]

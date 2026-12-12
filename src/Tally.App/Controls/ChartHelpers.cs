@@ -184,7 +184,12 @@ public static class ChartHelpers
         double maxDataValue,
         double minDataValue = 0)
     {
-        var (minY, maxY, step) = ComputeNiceBounds(Math.Min(0, minDataValue), Math.Max(1, maxDataValue), 4);
+        double safeMax = Math.Max(1, maxDataValue);
+        double minY = Math.Min(0, minDataValue);
+        double step = ComputeNiceStep(safeMax - minY, targetTicks: 3.8);
+        // Scale Y-axis tightly to highest value with small headroom so unreached top ticks are never drawn
+        double maxY = safeMax * 1.02;
+
         var axis = new Axis
         {
             MinLimit = minY,
@@ -197,9 +202,30 @@ public static class ChartHelpers
             ZeroPaint = AxisSpinePaint,
             TicksPaint = AxisSpinePaint,
             Padding = new Padding(0, 0, 6, 0),
-            Labeler = value => CurrencyFormatter.FormatChartAxisTick(value, currency, privacyMode)
+            Labeler = value => value <= maxY + 1e-6
+                ? CurrencyFormatter.FormatChartAxisTick(value, currency, privacyMode)
+                : string.Empty
         };
         return ([axis], minY);
+    }
+
+    public static double ComputeNiceStep(double range, double targetTicks)
+    {
+        double safeRange = Math.Max(1e-6, range);
+        double roughStep = safeRange / Math.Max(2.0, targetTicks);
+        double mag = Math.Pow(10, Math.Floor(Math.Log10(roughStep)));
+        double norm = roughStep / mag;
+
+        double niceNorm = norm switch
+        {
+            <= 1.0 => 1.0,
+            <= 2.0 => 2.0,
+            <= 2.5 => 2.5,
+            <= 5.0 => 5.0,
+            _ => 10.0
+        };
+
+        return niceNorm * mag;
     }
 
     public static (Axis[] Axes, double MinY) BuildPercentYAxis(double minDataPct, double maxDataPct)

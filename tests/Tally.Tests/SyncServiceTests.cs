@@ -209,4 +209,53 @@ public sealed class SyncServiceTests : IDisposable
         Assert.Equal(ConflictCheckOutcome.ConflictDetected, res2.Outcome);
         Assert.NotNull(res2.RemoteState);
     }
+
+    [Fact]
+    public async Task BackupManager_HandlesDuplicateFilenamesInDriveWithoutCrashing()
+    {
+        var deletedIds = new List<string>();
+        var (data, queue, sync, _) = CreateSyncHarness(req =>
+        {
+            var url = req.RequestUri!.ToString();
+            if (req.Method == HttpMethod.Get && url.Contains("spaces=appDataFolder"))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""
+                    {
+                      "files": [
+                        { "id": "cur-id", "name": "current.json", "size": "100" },
+                        { "id": "dup-1", "name": "backup-2026-11-05.json", "modifiedTime": "2026-11-05T10:00:00Z", "size": "100" },
+                        { "id": "dup-2", "name": "backup-2026-11-05.json", "modifiedTime": "2026-11-05T12:00:00Z", "size": "100" },
+                        { "id": "b-3", "name": "backup-2026-11-06.json", "modifiedTime": "2026-11-06T10:00:00Z", "size": "100" }
+                      ]
+                    }
+                    """, Encoding.UTF8, "application/json")
+                });
+            }
+
+            if (req.Method == HttpMethod.Delete)
+            {
+                deletedIds.Add(url.Split('/').Last());
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"id":"new-today","name":"backup-2026-12-12.json"}""", Encoding.UTF8, "application/json")
+            });
+        });
+
+        await using var _ = queue;
+        await data.LoadAllAsync();
+        ConfigureConnectedTokens(data.Settings);
+        data.Settings.SetBackupCount(2);
+        data.Finance.AddAccount("Checking", isDefault: true);
+
+        bool synced = await sync.PerformSyncAsync();
+        Assert.True(synced);
+        Assert.Equal(2, deletedIds.Count);
+        Assert.Contains("dup-1", deletedIds);
+        Assert.Contains("dup-2", deletedIds);
+    }
 }

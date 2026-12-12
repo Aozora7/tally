@@ -122,11 +122,16 @@ public partial class App : Application
             settingsVm.ConnectDriveRequested += async () =>
             {
                 settingsVm.IsSyncBusy = true;
+                settingsVm.IsConnectingDrive = true;
                 try
                 {
                     await oauthService.AuthenticateAsync();
                     notifService.ShowSuccess("Connected", "Google Drive connected successfully.");
                     await RunConflictCheckAsync();
+                }
+                catch (OperationCanceledException)
+                {
+                    notifService.ShowInfo("Sign-In Cancelled", "Google Drive sign-in was cancelled. You can try connecting again anytime.");
                 }
                 catch (Exception ex)
                 {
@@ -134,8 +139,14 @@ public partial class App : Application
                 }
                 finally
                 {
+                    settingsVm.IsConnectingDrive = false;
                     settingsVm.IsSyncBusy = false;
                 }
+            };
+
+            settingsVm.CancelConnectDriveRequested += () =>
+            {
+                oauthService.CancelAuthentication();
             };
 
             settingsVm.DisconnectDriveRequested += async () =>

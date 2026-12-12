@@ -116,6 +116,11 @@
                         IsVisible="{Binding !IsDriveConnected}"
                         IsEnabled="{Binding !IsSyncBusy}"
                         Margin="0,0,10,8" />
+                <Button Content="Cancel Sign-In"
+                        Classes="danger-subtle"
+                        Command="{Binding CancelConnectDriveCommand}"
+                        IsVisible="{Binding IsConnectingDrive}"
+                        Margin="0,0,10,8" />
                 <Button Content="Sync Now"
                         Classes="primary"
                         Command="{Binding SyncNowCommand}"

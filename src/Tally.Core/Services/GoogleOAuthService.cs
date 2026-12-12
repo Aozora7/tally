@@ -39,11 +39,21 @@ public sealed class GoogleOAuthService
     private readonly SettingsStore _settings;
     private readonly HttpClient _http;
     private readonly SemaphoreSlim _tokenLock = new(1, 1);
+    private readonly object _authLock = new();
+    private CancellationTokenSource? _activeAuthCts;
 
     public GoogleOAuthService(SettingsStore settings, HttpClient? httpClient = null)
     {
         _settings = settings;
         _http = httpClient ?? new HttpClient();
+    }
+
+    public void CancelAuthentication()
+    {
+        lock (_authLock)
+        {
+            _activeAuthCts?.Cancel();
+        }
     }
 
     public async Task AuthenticateAsync(CancellationToken ct = default)
@@ -53,6 +63,16 @@ public sealed class GoogleOAuthService
         if (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(clientSecret))
         {
             throw new InvalidOperationException("Google OAuth Client ID and Client Secret must be configured first.");
+        }
+
+        CancellationTokenSource authCts;
+        lock (_authLock)
+        {
+            _activeAuthCts?.Cancel();
+            _activeAuthCts?.Dispose();
+            authCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            authCts.CancelAfter(TimeSpan.FromMinutes(5));
+            _activeAuthCts = authCts;
         }
 
         using var listener = new TcpListener(IPAddress.Loopback, 0);
@@ -72,20 +92,25 @@ public sealed class GoogleOAuthService
 
         Process.Start(new ProcessStartInfo(authUrl) { UseShellExecute = true });
 
-        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeoutCts.CancelAfter(TimeSpan.FromMinutes(5));
-
         string code;
         try
         {
-            code = await WaitForCallbackCodeAsync(listener, state, timeoutCts.Token);
+            code = await WaitForCallbackCodeAsync(listener, state, authCts.Token).ConfigureAwait(false);
         }
         finally
         {
             listener.Stop();
+            lock (_authLock)
+            {
+                if (ReferenceEquals(_activeAuthCts, authCts))
+                {
+                    _activeAuthCts = null;
+                }
+            }
+            authCts.Dispose();
         }
 
-        await ExchangeCodeForTokensAsync(code, clientId, clientSecret, redirectUri, ct);
+        await ExchangeCodeForTokensAsync(code, clientId, clientSecret, redirectUri, ct).ConfigureAwait(false);
     }
 
     private static async Task<string> WaitForCallbackCodeAsync(TcpListener listener, string expectedState, CancellationToken ct)

@@ -34,15 +34,23 @@ public sealed class BackupManager
         var existingToday = existingFiles.FirstOrDefault(f => string.Equals(f.Name, backupName, StringComparison.Ordinal));
         var uploaded = await _drive.UploadJsonFileAsync(accessToken, backupName, compactJson, existingToday?.Id, ct);
 
+        // Key by unique Drive file ID (Drive appDataFolder allows duplicate filenames)
+        var byId = new Dictionary<string, DriveFileInfo>(StringComparer.Ordinal);
+        foreach (var f in existingFiles)
+        {
+            if (IsBackupFileName(f.Name))
+            {
+                byId[f.Id] = f;
+            }
+        }
+        byId[uploaded.Id] = uploaded;
+
         // Prune oldest backups beyond configured retention count (1–30)
         int maxCount = _settings.BackupCount;
-        var allBackups = existingFiles
-            .Where(f => IsBackupFileName(f.Name))
-            .ToDictionary(f => f.Name, f => f, StringComparer.Ordinal);
-        allBackups[uploaded.Name] = uploaded;
-
-        var sortedAsc = allBackups.Values
+        var sortedAsc = byId.Values
             .OrderBy(f => f.Name, StringComparer.Ordinal)
+            .ThenBy(f => f.ModifiedTime ?? string.Empty, StringComparer.Ordinal)
+            .ThenBy(f => f.Id, StringComparer.Ordinal)
             .ToList();
 
         int excess = sortedAsc.Count - maxCount;
@@ -67,6 +75,7 @@ public sealed class BackupManager
         return files
             .Where(f => IsBackupFileName(f.Name))
             .OrderByDescending(f => f.Name, StringComparer.Ordinal)
+            .ThenByDescending(f => f.ModifiedTime ?? string.Empty, StringComparer.Ordinal)
             .ToList();
     }
 }
