@@ -8,7 +8,7 @@
     <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,18">
       <StackPanel>
         <TextBlock Text="Rules" Classes="page-title" />
-        <TextBlock Text="Rules are evaluated top-to-bottom (first match wins). Drag rows to change priority." Classes="muted" Margin="0,4,0,0" />
+        <TextBlock Text="Rules are evaluated top-to-bottom (first match wins). Drag rows to reorder." Classes="muted" Margin="0,4,0,0" />
       </StackPanel>
       <Button Grid.Column="1" Content="+ Add Rule" Classes="primary" VerticalAlignment="Center" Command="{Binding OpenAddCommand}" />
     </Grid>
@@ -99,21 +99,19 @@
       </StackPanel>
     </Border>
 
-    <!-- Drag-and-Drop Reorderable Rules Table -->
+    <!-- Drag-and-Drop Reorderable Rules Table (no order column or grip handle) -->
     <Border Classes="card" Padding="0" ClipToBounds="True">
       <DockPanel>
-        <!-- Column Headers -->
         <Border DockPanel.Dock="Top"
                 Background="{StaticResource ElevatedBgBrush}"
                 BorderBrush="{StaticResource BorderBrush}"
                 BorderThickness="0,0,0,1"
-                Padding="12,10">
-          <Grid ColumnDefinitions="60,180,*,190,145" ColumnSpacing="10">
-            <TextBlock Grid.Column="0" Text="#" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
-            <TextBlock Grid.Column="1" Text="Name" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
-            <TextBlock Grid.Column="2" Text="Conditions" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
-            <TextBlock Grid.Column="3" Text="Action" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
-            <TextBlock Grid.Column="4" Text="Actions" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                Padding="14,10">
+          <Grid ColumnDefinitions="190,*,190,145" ColumnSpacing="10">
+            <TextBlock Grid.Column="0" Text="Name" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+            <TextBlock Grid.Column="1" Text="Conditions" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+            <TextBlock Grid.Column="2" Text="Action" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+            <TextBlock Grid.Column="3" Text="Actions" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
           </Grid>
         </Border>
 
@@ -122,23 +120,15 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:RuleRowViewModel">
                 <Border Classes="reorder-row"
+                        Padding="14,9"
                         DragDrop.AllowDrop="True"
                         PointerPressed="OnRowPointerPressed"
                         PointerMoved="OnRowPointerMoved"
                         PointerReleased="OnRowPointerReleased">
-                  <Grid ColumnDefinitions="60,180,*,190,145" ColumnSpacing="10">
-                    <!-- Grip + Priority # -->
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Cursor="Hand" ToolTip.Tip="Drag to reorder">
-                      <Path Data="{StaticResource IconGripVertical}"
-                            Stroke="{StaticResource TextDimmedBrush}"
-                            StrokeThickness="1.8"
-                            Width="13" Height="15" Stretch="Uniform" />
-                      <TextBlock Text="{Binding Priority}" Classes="mono muted" VerticalAlignment="Center" />
-                    </StackPanel>
+                  <Grid ColumnDefinitions="190,*,190,145" ColumnSpacing="10">
+                    <TextBlock Grid.Column="0" Text="{Binding Name}" VerticalAlignment="Center" FontSize="13" TextTrimming="CharacterEllipsis" />
 
-                    <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" FontSize="13" TextTrimming="CharacterEllipsis" />
-
-                    <TextBlock Grid.Column="2"
+                    <TextBlock Grid.Column="1"
                                Text="{Binding ConditionsSummary}"
                                FontFamily="{StaticResource MonoFont}"
                                FontSize="12"
@@ -146,11 +136,11 @@
                                VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis" />
 
-                    <Border Grid.Column="3" Classes="badge" Background="{Binding ActionBadgeBg}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <Border Grid.Column="2" Classes="badge" Background="{Binding ActionBadgeBg}" HorizontalAlignment="Left" VerticalAlignment="Center">
                       <TextBlock Text="{Binding ActionSummary}" Foreground="{Binding ActionBadgeFg}" FontSize="12" FontWeight="SemiBold" />
                     </Border>
 
-                    <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                       <Button Content="Edit"
                               Classes="subtle"
                               Padding="10,4"

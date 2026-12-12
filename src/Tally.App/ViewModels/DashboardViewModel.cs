@@ -110,8 +110,8 @@ public sealed partial class DashboardViewModel : ViewModelBase
                 Name = "Fixed",
                 Values = fixedVals,
                 Fill = new SolidColorPaint(ChartHelpers.ParseSkColor("#B33030")),
-                Padding = 0.5,
-                MaxBarWidth = 10,
+                Padding = 1.6,
+                MaxBarWidth = 8,
                 IsHoverable = false
             },
             new StackedColumnSeries<double>
@@ -119,8 +119,8 @@ public sealed partial class DashboardViewModel : ViewModelBase
                 Name = "Cyclical",
                 Values = cyclicalVals,
                 Fill = new SolidColorPaint(ChartHelpers.ParseSkColor("#1791E8")),
-                Padding = 0.5,
-                MaxBarWidth = 10,
+                Padding = 1.6,
+                MaxBarWidth = 8,
                 IsHoverable = false
             },
             new StackedColumnSeries<double>
@@ -128,8 +128,8 @@ public sealed partial class DashboardViewModel : ViewModelBase
                 Name = "Irregular",
                 Values = irregularVals,
                 Fill = new SolidColorPaint(ChartHelpers.ParseSkColor("#2D8E50")),
-                Padding = 0.5,
-                MaxBarWidth = 10,
+                Padding = 1.6,
+                MaxBarWidth = 8,
                 IsHoverable = false
             }
         ];

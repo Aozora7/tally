@@ -4,6 +4,15 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Tally.App.Controls;
 
+public enum ChartHoverStyle
+{
+    None,
+    BarHighlight,
+    LineCrosshair
+}
+
+public sealed record ChartHoverMarker(double YValue, IBrush ColorBrush);
+
 public sealed record ChartTooltipRow(
     IBrush ColorBrush,
     string Label,
@@ -18,7 +27,8 @@ public sealed record ChartTooltipData(
     string Header,
     IReadOnlyList<ChartTooltipRow> Rows,
     string? TotalLabel = null,
-    string? TotalValue = null);
+    string? TotalValue = null,
+    IReadOnlyList<ChartHoverMarker>? LineMarkers = null);
 
 public sealed record ChartLegendItem(
     IBrush ColorBrush,

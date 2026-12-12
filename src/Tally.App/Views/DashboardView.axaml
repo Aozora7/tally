@@ -65,12 +65,13 @@
                                      XAxes="{Binding MonthlyExpensesXAxes}"
                                      YAxes="{Binding MonthlyExpensesYAxes}"
                                      Sections="{Binding MonthlyExpensesSections}"
+                                     HoverStyle="BarHighlight"
                                      TooltipProvider="{Binding MonthlyExpensesTooltipProvider}"
                                      ChartHeight="265" />
       </StackPanel>
 
-      <!-- Bottom Row: Equal-size Spending by Category per Year & Category Breakdown -->
-      <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,310" RowSpacing="10">
+      <!-- Bottom Row: Wider Spending by Category per Year (2/3) + Category Breakdown (1/3), same height -->
+      <Grid ColumnDefinitions="2*,16,*" RowDefinitions="Auto,310" RowSpacing="10">
         <TextBlock Grid.Row="0" Grid.Column="0" Text="Spending by Category per Year" Classes="section-title" />
         <TextBlock Grid.Row="0" Grid.Column="2" Text="Category Breakdown" Classes="section-title" />
 
@@ -79,6 +80,7 @@
                                      XAxes="{Binding YearlyCategoryXAxes}"
                                      YAxes="{Binding YearlyCategoryYAxes}"
                                      Sections="{Binding YearlyCategorySections}"
+                                     HoverStyle="BarHighlight"
                                      TooltipProvider="{Binding YearlyCategoryTooltipProvider}"
                                      VerticalAlignment="Stretch" />
 

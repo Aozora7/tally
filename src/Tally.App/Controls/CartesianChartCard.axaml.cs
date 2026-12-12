@@ -1,10 +1,14 @@
+using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Media;
 using LiveChartsCore;
 using LiveChartsCore.Drawing;
 using LiveChartsCore.SkiaSharpView;
+using LiveChartsCore.SkiaSharpView.Painting;
+using SkiaSharp;
 
 namespace Tally.App.Controls;
 
@@ -30,6 +34,9 @@ public partial class CartesianChartCard : UserControl
 
     public static readonly StyledProperty<IEnumerable<ChartLegendItem>?> LegendItemsProperty =
         AvaloniaProperty.Register<CartesianChartCard, IEnumerable<ChartLegendItem>?>(nameof(LegendItems));
+
+    public static readonly StyledProperty<ChartHoverStyle> HoverStyleProperty =
+        AvaloniaProperty.Register<CartesianChartCard, ChartHoverStyle>(nameof(HoverStyle), ChartHoverStyle.BarHighlight);
 
     public static readonly DirectProperty<CartesianChartCard, bool> HasLegendProperty =
         AvaloniaProperty.RegisterDirect<CartesianChartCard, bool>(nameof(HasLegend), o => o.HasLegend);
@@ -83,7 +90,17 @@ public partial class CartesianChartCard : UserControl
         set => SetValue(LegendItemsProperty, value);
     }
 
+    public ChartHoverStyle HoverStyle
+    {
+        get => GetValue(HoverStyleProperty);
+        set => SetValue(HoverStyleProperty, value);
+    }
+
+    private static readonly IBrush CrosshairBrush = new SolidColorBrush(Color.Parse("#D0D2D6"));
     private readonly ChartTooltipViewModel _tooltipVm = new();
+    private readonly ObservableCollection<RectangularSection> _combinedSections = [];
+    private readonly RectangularSection _barHoverSection;
+    private int? _lastHoveredIndex;
 
     static CartesianChartCard()
     {
@@ -91,14 +108,43 @@ public partial class CartesianChartCard : UserControl
         {
             card.HasLegend = card.LegendItems is not null && card.LegendItems.Any();
         });
+
+        SectionsProperty.Changed.AddClassHandler<CartesianChartCard>((card, _) =>
+        {
+            card.RebuildCombinedSections();
+        });
     }
 
     public CartesianChartCard()
     {
         InitializeComponent();
+
+        _barHoverSection = new RectangularSection
+        {
+            IsVisible = false,
+            ZIndex = -1,
+            Fill = new SolidColorPaint(new SKColor(215, 215, 215, 225))
+        };
+
+        _combinedSections.Add(_barHoverSection);
+        Chart.Sections = _combinedSections;
+
         TooltipBorder.DataContext = _tooltipVm;
         Chart.PointerMoved += OnChartPointerMoved;
         Chart.PointerExited += OnChartPointerExited;
+    }
+
+    private void RebuildCombinedSections()
+    {
+        _combinedSections.Clear();
+        if (Sections is not null)
+        {
+            foreach (var s in Sections)
+                _combinedSections.Add(s);
+        }
+        _barHoverSection.IsVisible = false;
+        _combinedSections.Add(_barHoverSection);
+        _lastHoveredIndex = null;
     }
 
     private void OnChartPointerMoved(object? sender, PointerEventArgs e)
@@ -118,7 +164,6 @@ public partial class CartesianChartCard : UserControl
             return;
         }
 
-        // Only show tooltip when pointer is inside the plot draw margin
         var marginLoc = core.DrawMarginLocation;
         var marginSize = core.DrawMarginSize;
         if (pos.X < marginLoc.X || pos.X > marginLoc.X + marginSize.Width ||
@@ -138,19 +183,101 @@ public partial class CartesianChartCard : UserControl
             return;
         }
 
+        ApplyHoverVisuals(hoveredIndex, data, marginLoc, marginSize);
+        ShowAndPositionTooltip(data, e.GetPosition(ChartHost));
+    }
+
+    public void ShowHoverAtIndex(int hoveredIndex)
+    {
+        var provider = TooltipProvider;
+        var core = Chart.CoreChart;
+        if (provider is null || core is null) return;
+
+        var data = provider(hoveredIndex);
+        if (data is null || data.Rows.Count == 0) return;
+
+        var marginLoc = core.DrawMarginLocation;
+        var marginSize = core.DrawMarginSize;
+        ApplyHoverVisuals(hoveredIndex, data, marginLoc, marginSize);
+
+        var px = Chart.ScaleDataToPixels(new LvcPointD(hoveredIndex, 0)).X;
+        var py = marginLoc.Y + marginSize.Height * 0.45;
+        ShowAndPositionTooltip(data, new Point(px, py));
+    }
+
+    private void ApplyHoverVisuals(int hoveredIndex, ChartTooltipData data, LvcPoint marginLoc, LvcSize marginSize)
+    {
+        if (HoverStyle == ChartHoverStyle.BarHighlight)
+        {
+            HoverOverlayCanvas.Children.Clear();
+            if (_lastHoveredIndex != hoveredIndex || !_barHoverSection.IsVisible)
+            {
+                _barHoverSection.Xi = hoveredIndex - 0.5;
+                _barHoverSection.Xj = hoveredIndex + 0.5;
+                _barHoverSection.IsVisible = true;
+                _lastHoveredIndex = hoveredIndex;
+            }
+        }
+        else if (HoverStyle == ChartHoverStyle.LineCrosshair)
+        {
+            if (_barHoverSection.IsVisible)
+                _barHoverSection.IsVisible = false;
+
+            HoverOverlayCanvas.Children.Clear();
+            double xPx = Chart.ScaleDataToPixels(new LvcPointD(hoveredIndex, 0)).X;
+
+            if (xPx >= marginLoc.X - 1 && xPx <= marginLoc.X + marginSize.Width + 1)
+            {
+                var line = new Line
+                {
+                    StartPoint = new Point(xPx, marginLoc.Y),
+                    EndPoint = new Point(xPx, marginLoc.Y + marginSize.Height),
+                    Stroke = CrosshairBrush,
+                    StrokeThickness = 1
+                };
+                HoverOverlayCanvas.Children.Add(line);
+
+                if (data.LineMarkers is not null)
+                {
+                    foreach (var m in data.LineMarkers)
+                    {
+                        var pt = Chart.ScaleDataToPixels(new LvcPointD(hoveredIndex, m.YValue));
+                        if (pt.Y < marginLoc.Y - 6 || pt.Y > marginLoc.Y + marginSize.Height + 6) continue;
+
+                        const double size = 10;
+                        var dot = new Ellipse
+                        {
+                            Width = size,
+                            Height = size,
+                            Fill = m.ColorBrush,
+                            Stroke = Brushes.White,
+                            StrokeThickness = 2
+                        };
+                        Canvas.SetLeft(dot, pt.X - size / 2.0);
+                        Canvas.SetTop(dot, pt.Y - size / 2.0);
+                        HoverOverlayCanvas.Children.Add(dot);
+                    }
+                }
+            }
+
+            _lastHoveredIndex = hoveredIndex;
+        }
+    }
+
+    private void ShowAndPositionTooltip(ChartTooltipData data, Point hostPos)
+    {
         _tooltipVm.Update(data);
         TooltipBorder.IsVisible = true;
 
-        var hostPos = e.GetPosition(ChartHost);
         double hostW = ChartHost.Bounds.Width;
         double hostH = ChartHost.Bounds.Height;
-        double tipW = TooltipBorder.Bounds.Width > 0 ? TooltipBorder.Bounds.Width : 200;
-        double tipH = TooltipBorder.Bounds.Height > 0 ? TooltipBorder.Bounds.Height : 100;
+        double tipW = TooltipBorder.Bounds.Width > 0 ? TooltipBorder.Bounds.Width : 210;
+        double tipH = TooltipBorder.Bounds.Height > 0 ? TooltipBorder.Bounds.Height : 110;
 
-        double x = hostPos.X + 16;
+        double x = hostPos.X + 18;
         if (x + tipW > hostW - 6)
         {
-            x = hostPos.X - tipW - 16;
+            x = hostPos.X - tipW - 18;
         }
         x = Math.Clamp(x, 4, Math.Max(4, hostW - tipW - 4));
 
@@ -177,5 +304,9 @@ public partial class CartesianChartCard : UserControl
     {
         _tooltipVm.Hide();
         TooltipBorder.IsVisible = false;
+        HoverOverlayCanvas.Children.Clear();
+        if (_barHoverSection.IsVisible)
+            _barHoverSection.IsVisible = false;
+        _lastHoveredIndex = null;
     }
 }

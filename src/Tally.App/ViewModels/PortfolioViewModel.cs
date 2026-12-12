@@ -183,7 +183,8 @@ public sealed partial class PortfolioViewModel : ViewModelBase
             var valBrush = pt.Twr >= 0 ? greenBrush : redBrush;
             return new ChartTooltipData(
                 pt.YearMonth,
-                [new ChartTooltipRow(greenBrush, "TWR", CurrencyFormatter.FormatPercent(pt.Twr, signed: true, decimals: 2), valBrush)]);
+                [new ChartTooltipRow(greenBrush, "TWR", CurrencyFormatter.FormatPercent(pt.Twr, signed: true, decimals: 2), valBrush)],
+                LineMarkers: [new ChartHoverMarker(pt.Twr * 100.0, greenBrush)]);
         };
 
         // Chart 2: Portfolio Value Over Time (Cost Basis + Positive Gain green / Negative Loss red)
@@ -205,8 +206,8 @@ public sealed partial class PortfolioViewModel : ViewModelBase
                 Name = "Cost Basis",
                 Values = costBasisVals,
                 Fill = new SolidColorPaint(ChartHelpers.ParseSkColor("#1791E8")),
-                Padding = 0.5,
-                MaxBarWidth = 12,
+                Padding = 1.5,
+                MaxBarWidth = 9,
                 IsHoverable = false
             },
             new StackedColumnSeries<double>
@@ -214,8 +215,8 @@ public sealed partial class PortfolioViewModel : ViewModelBase
                 Name = "Gain",
                 Values = posGainVals,
                 Fill = new SolidColorPaint(ChartHelpers.ParseSkColor("#2D8E50")),
-                Padding = 0.5,
-                MaxBarWidth = 12,
+                Padding = 1.5,
+                MaxBarWidth = 9,
                 IsHoverable = false
             },
             new StackedColumnSeries<double>
@@ -223,8 +224,8 @@ public sealed partial class PortfolioViewModel : ViewModelBase
                 Name = "Loss",
                 Values = negLossVals,
                 Fill = new SolidColorPaint(ChartHelpers.ParseSkColor("#E03131")),
-                Padding = 0.5,
-                MaxBarWidth = 12,
+                Padding = 1.5,
+                MaxBarWidth = 9,
                 IsHoverable = false
             }
         ];

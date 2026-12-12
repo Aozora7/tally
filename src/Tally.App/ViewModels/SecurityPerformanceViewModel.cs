@@ -262,6 +262,7 @@ public sealed partial class SecurityPerformanceViewModel : ViewModelBase
             if (idx < 0 || idx >= timeline.Count) return null;
             var header = FormatTooltipDate(timeline[idx], periodSnapshot);
             var rows = new List<ChartTooltipRow>();
+            var markers = new List<ChartHoverMarker>();
             foreach (var s in alignedSeries)
             {
                 var v = s.Values[idx];
@@ -271,8 +272,9 @@ public sealed partial class SecurityPerformanceViewModel : ViewModelBase
                     s.Ticker,
                     CurrencyFormatter.FormatPercent(v.Value / 100.0, signed: true, decimals: 2),
                     s.Brush));
+                markers.Add(new ChartHoverMarker(v.Value, s.Brush));
             }
-            return rows.Count > 0 ? new ChartTooltipData(header, rows) : null;
+            return rows.Count > 0 ? new ChartTooltipData(header, rows, LineMarkers: markers) : null;
         };
 
         var tableData = SecurityPerformance.ComputePeriodTable(

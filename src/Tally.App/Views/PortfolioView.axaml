@@ -55,6 +55,7 @@
                                      XAxes="{Binding TwrXAxes}"
                                      YAxes="{Binding TwrYAxes}"
                                      Sections="{Binding TwrSections}"
+                                     HoverStyle="LineCrosshair"
                                      TooltipProvider="{Binding TwrTooltipProvider}"
                                      ChartHeight="240" />
       </StackPanel>
@@ -66,6 +67,7 @@
                                      XAxes="{Binding ValueXAxes}"
                                      YAxes="{Binding ValueYAxes}"
                                      Sections="{Binding ValueSections}"
+                                     HoverStyle="BarHighlight"
                                      TooltipProvider="{Binding ValueTooltipProvider}"
                                      ChartHeight="260" />
       </StackPanel>

@@ -46,6 +46,7 @@
                                    YAxes="{Binding ChartYAxes}"
                                    Sections="{Binding ChartSections}"
                                    LegendItems="{Binding LegendItems}"
+                                   HoverStyle="LineCrosshair"
                                    TooltipProvider="{Binding ChartTooltipProvider}"
                                    ChartHeight="260" />
 

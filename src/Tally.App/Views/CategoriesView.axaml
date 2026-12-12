@@ -7,7 +7,7 @@
     <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,18">
       <StackPanel>
         <TextBlock Text="Categories" Classes="page-title" />
-        <TextBlock Text="Drag rows by the grip handle to reorder." Classes="muted" Margin="0,4,0,0" />
+        <TextBlock Text="Drag rows to reorder." Classes="muted" Margin="0,4,0,0" />
       </StackPanel>
       <Button Grid.Column="1" Content="+ Add Category" Classes="primary" VerticalAlignment="Center" Command="{Binding OpenAddCommand}" />
     </Grid>
@@ -33,21 +33,19 @@
       </StackPanel>
     </Border>
 
-    <!-- Drag-and-Drop Reorderable Table -->
+    <!-- Drag-and-Drop Reorderable Table (no order column or grip handle) -->
     <Border Classes="card" Padding="0" ClipToBounds="True">
       <DockPanel>
-        <!-- Column Headers -->
         <Border DockPanel.Dock="Top"
                 Background="{StaticResource ElevatedBgBrush}"
                 BorderBrush="{StaticResource BorderBrush}"
                 BorderThickness="0,0,0,1"
-                Padding="12,10">
-          <Grid ColumnDefinitions="36,*,140,130,150">
-            <TextBlock Grid.Column="0" Text="" />
-            <TextBlock Grid.Column="1" Text="Name" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
-            <TextBlock Grid.Column="2" Text="Type" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
-            <TextBlock Grid.Column="3" Text="Reports" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
-            <TextBlock Grid.Column="4" Text="Actions" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                Padding="14,10">
+          <Grid ColumnDefinitions="*,140,130,150">
+            <TextBlock Grid.Column="0" Text="Name" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+            <TextBlock Grid.Column="1" Text="Type" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+            <TextBlock Grid.Column="2" Text="Reports" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+            <TextBlock Grid.Column="3" Text="Actions" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
           </Grid>
         </Border>
 
@@ -56,37 +54,23 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:CategoryRowViewModel">
                 <Border Classes="reorder-row"
+                        Padding="14,9"
                         DragDrop.AllowDrop="True"
                         PointerPressed="OnRowPointerPressed"
                         PointerMoved="OnRowPointerMoved"
                         PointerReleased="OnRowPointerReleased">
-                  <Grid ColumnDefinitions="36,*,140,130,150">
-                    <!-- Drag Handle -->
-                    <Border Grid.Column="0"
-                            Name="DragHandle"
-                            Background="Transparent"
-                            Cursor="Hand"
-                            ToolTip.Tip="Drag to reorder"
-                            VerticalAlignment="Center"
-                            HorizontalAlignment="Left"
-                            Padding="4">
-                      <Path Data="{StaticResource IconGripVertical}"
-                            Stroke="{StaticResource TextDimmedBrush}"
-                            StrokeThickness="1.8"
-                            Width="14" Height="16" Stretch="Uniform" />
-                    </Border>
+                  <Grid ColumnDefinitions="*,140,130,150">
+                    <TextBlock Grid.Column="0" Text="{Binding Name}" VerticalAlignment="Center" FontSize="13" />
 
-                    <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" FontSize="13" />
-
-                    <Border Grid.Column="2" Classes="badge" Background="{Binding TypeBadgeBg}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <Border Grid.Column="1" Classes="badge" Background="{Binding TypeBadgeBg}" HorizontalAlignment="Left" VerticalAlignment="Center">
                       <TextBlock Text="{Binding TypeLabel}" Foreground="{Binding TypeBadgeFg}" FontSize="12" FontWeight="SemiBold" />
                     </Border>
 
-                    <Border Grid.Column="3" Classes="badge badge-warning" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="{Binding ExcludeFromReports}">
+                    <Border Grid.Column="2" Classes="badge badge-warning" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="{Binding ExcludeFromReports}">
                       <TextBlock Text="Excluded" Foreground="{StaticResource WarningBrightBrush}" FontSize="11" FontWeight="SemiBold" />
                     </Border>
 
-                    <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                       <Button Content="Edit"
                               Classes="subtle"
                               Padding="10,4"

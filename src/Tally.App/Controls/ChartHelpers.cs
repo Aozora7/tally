@@ -29,28 +29,29 @@ public static class ChartHelpers
     public static SKColor ParseSkColor(string hex) => SKColor.Parse(hex);
     public static SolidColorBrush ParseBrush(string hex) => new(Color.Parse(hex));
 
-    public static SolidColorPaint MutedLabelPaint => new(SKColor.Parse("#909296"))
+    // Slightly faded gray axis text matching Tally v1 screenshots
+    public static SolidColorPaint MutedLabelPaint => new(SKColor.Parse("#74767B"))
     {
         SKTypeface = UiTypeface
     };
 
-    public static SolidColorPaint YearLabelPaint => new(SKColor.Parse("#909296"))
+    public static SolidColorPaint YearLabelPaint => new(SKColor.Parse("#7A7C82"))
     {
         SKTypeface = UiTypeface
     };
 
-    public static SolidColorPaint DashedGridPaint => new(new SKColor(193, 194, 197, 32))
+    public static SolidColorPaint DashedGridPaint => new(new SKColor(193, 194, 197, 30))
     {
         StrokeThickness = 1,
         PathEffect = new DashEffect([3, 3])
     };
 
-    public static SolidColorPaint AxisSpinePaint => new(SKColor.Parse("#5C5F66"))
+    public static SolidColorPaint AxisSpinePaint => new(SKColor.Parse("#555860"))
     {
         StrokeThickness = 1
     };
 
-    public static SolidColorPaint ZeroLinePaint => new(new SKColor(193, 194, 197, 55))
+    public static SolidColorPaint ZeroLinePaint => new(new SKColor(193, 194, 197, 50))
     {
         StrokeThickness = 1
     };
@@ -72,7 +73,8 @@ public static class ChartHelpers
                 {
                     Xi = xi,
                     Xj = xj,
-                    Fill = new SolidColorPaint(new SKColor(128, 128, 128, 18))
+                    ZIndex = -2,
+                    Fill = new SolidColorPaint(new SKColor(128, 128, 128, 16))
                 });
             }
         }
@@ -82,12 +84,14 @@ public static class ChartHelpers
         {
             Xi = minX,
             Xj = minX,
+            ZIndex = 0,
             Stroke = AxisSpinePaint
         });
         sections.Add(new RectangularSection
         {
             Yi = minY,
             Yj = minY,
+            ZIndex = 0,
             Stroke = AxisSpinePaint
         });
 
@@ -96,8 +100,8 @@ public static class ChartHelpers
 
     public static List<RectangularSection> BuildAxisSpineSections(double minX, double minY) =>
     [
-        new RectangularSection { Xi = minX, Xj = minX, Stroke = AxisSpinePaint },
-        new RectangularSection { Yi = minY, Yj = minY, Stroke = AxisSpinePaint }
+        new RectangularSection { Xi = minX, Xj = minX, ZIndex = 0, Stroke = AxisSpinePaint },
+        new RectangularSection { Yi = minY, Yj = minY, ZIndex = 0, Stroke = AxisSpinePaint }
     ];
 
     public static Axis[] BuildMonthlyDualXAxes(IReadOnlyList<string> yearMonths, bool isLineChart)
@@ -118,7 +122,7 @@ public static class ChartHelpers
             MaxLimit = maxLimit,
             MinStep = 1,
             ForceStepToMin = true,
-            TextSize = 11,
+            TextSize = 12.5,
             LabelsPaint = MutedLabelPaint,
             SeparatorsPaint = null,
             TicksPaint = null,
@@ -134,7 +138,7 @@ public static class ChartHelpers
             MaxLimit = maxLimit,
             MinStep = 1,
             ForceStepToMin = true,
-            TextSize = 11,
+            TextSize = 13,
             LabelsPaint = YearLabelPaint,
             SeparatorsPaint = null,
             TicksPaint = null,
@@ -164,7 +168,7 @@ public static class ChartHelpers
                 MaxLimit = maxLimit,
                 MinStep = 1,
                 ForceStepToMin = true,
-                TextSize = 11,
+                TextSize = 13,
                 LabelsPaint = MutedLabelPaint,
                 SeparatorsPaint = null,
                 TicksPaint = null,
@@ -187,7 +191,7 @@ public static class ChartHelpers
             MaxLimit = maxY,
             MinStep = step,
             ForceStepToMin = true,
-            TextSize = 11,
+            TextSize = 13,
             LabelsPaint = MutedLabelPaint,
             SeparatorsPaint = DashedGridPaint,
             ZeroPaint = AxisSpinePaint,
@@ -212,7 +216,7 @@ public static class ChartHelpers
             MaxLimit = maxY,
             MinStep = step,
             ForceStepToMin = true,
-            TextSize = 11,
+            TextSize = 13,
             LabelsPaint = MutedLabelPaint,
             SeparatorsPaint = DashedGridPaint,
             ZeroPaint = ZeroLinePaint,
