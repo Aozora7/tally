@@ -11,8 +11,8 @@
   <Application.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
-        <ResourceInclude Source="avares://Tally.App/Styles/ThemeColors.axaml" />
-        <ResourceInclude Source="avares://Tally.App/Styles/Icons.axaml" />
+        <ResourceInclude Source="avares://Tally/Styles/ThemeColors.axaml" />
+        <ResourceInclude Source="avares://Tally/Styles/Icons.axaml" />
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
   </Application.Resources>
@@ -20,6 +20,6 @@
   <Application.Styles>
     <FluentTheme />
     <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
-    <StyleInclude Source="avares://Tally.App/Styles/ControlStyles.axaml" />
+    <StyleInclude Source="avares://Tally/Styles/ControlStyles.axaml" />
   </Application.Styles>
 </Application>
