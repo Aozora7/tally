@@ -1,0 +1,32 @@
+# Local test data & personal finance exports (NEVER commit)
+/data/
+*.db
+*.db-wal
+*.db-shm
+finance-backup-*.json
+
+# .NET build artifacts
+bin/
+obj/
+publish/
+TestResults/
+*.user
+*.suo
+*.cache
+*.log
+*.nupkg
+*.snupkg
+
+# IDE / Editors
+.vs/
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
