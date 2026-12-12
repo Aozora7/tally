@@ -1,0 +1,39 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Tally.App.ViewModels.Modals"
+        x:Class="Tally.App.Views.Modals.RemoteDataModal"
+        x:DataType="vm:RemoteDataViewModel"
+        Title="Google Drive Sync Conflict"
+        Width="540"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False">
+  <Border Padding="22">
+    <StackPanel Spacing="14">
+      <TextBlock Text="Newer Data Found on Google Drive" Classes="section-title" />
+      <TextBlock Text="Remote data on Google Drive is newer than your last local sync. Choose which dataset to keep."
+                 Classes="muted"
+                 TextWrapping="Wrap" />
+
+      <Border Classes="card" Background="{StaticResource ElevatedBgBrush}" Padding="12">
+        <StackPanel Spacing="4">
+          <TextBlock Text="LOCAL DATA" Classes="kpi-label" />
+          <TextBlock Text="{Binding LocalSummary}" FontSize="12" TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card" Background="{StaticResource ElevatedBgBrush}" Padding="12">
+        <StackPanel Spacing="4">
+          <TextBlock Text="{Binding RemoteTimestamp, StringFormat='REMOTE DATA ({0})'}" Classes="kpi-label" Foreground="#5CB2F5" />
+          <TextBlock Text="{Binding RemoteSummary}" FontSize="12" TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,6,0,0">
+        <Button Content="Keep Local &amp; Upload" Classes="subtle" Command="{Binding KeepLocalCommand}" />
+        <Button Content="Use Remote Data" Classes="primary" Command="{Binding UseRemoteCommand}" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</Window>

@@ -1,0 +1,37 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Tally.App.ViewModels.Modals"
+        x:Class="Tally.App.Views.Modals.RestoreBackupModal"
+        x:DataType="vm:RestoreBackupViewModel"
+        Title="Google Drive Backups"
+        Width="620"
+        Height="480"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False">
+  <DockPanel Margin="20">
+    <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
+      <TextBlock Text="Restore from Google Drive Backup" Classes="section-title" />
+      <TextBlock Text="Select a daily backup to replace your current local state." Classes="muted" />
+    </StackPanel>
+
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,12,0,0">
+      <Button Content="Cancel" Classes="subtle" Command="{Binding CancelCommand}" />
+      <Button Content="Restore Selected Backup" Classes="danger" Command="{Binding RestoreCommand}" IsEnabled="{Binding HasSelection}" />
+    </StackPanel>
+
+    <Border Classes="card" Padding="0">
+      <DataGrid ItemsSource="{Binding Backups}"
+                SelectedItem="{Binding SelectedBackup}"
+                IsReadOnly="True"
+                SelectionMode="Single"
+                AutoGenerateColumns="False"
+                BorderThickness="0">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="Backup Date" Binding="{Binding DateLabel}" Width="130" />
+          <DataGridTextColumn Header="Size" Binding="{Binding SizeDisplay}" Width="110" />
+          <DataGridTextColumn Header="Modified (UTC)" Binding="{Binding ModifiedDisplay}" Width="*" />
+        </DataGrid.Columns>
+      </DataGrid>
+    </Border>
+  </DockPanel>
+</Window>
