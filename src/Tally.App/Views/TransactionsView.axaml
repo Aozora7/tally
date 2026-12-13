@@ -23,9 +23,9 @@
     <!-- Filter Bar -->
     <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">
       <WrapPanel Orientation="Horizontal">
-        <TextBox Name="SearchBox" Text="{Binding SearchText}" Watermark="Search... (Ctrl+F)" Width="220" Margin="0,0,8,6" />
-        <TextBox Text="{Binding DateFrom}" Classes="mono" Watermark="From YYYY-MM-DD" Width="155" Margin="0,0,8,6" />
-        <TextBox Text="{Binding DateTo}" Classes="mono" Watermark="To YYYY-MM-DD" Width="155" Margin="0,0,8,6" />
+        <TextBox Name="SearchBox" Text="{Binding SearchText}" PlaceholderText="Search... (Ctrl+F)" Width="220" Margin="0,0,8,6" />
+        <TextBox Text="{Binding DateFrom}" Classes="mono" PlaceholderText="From YYYY-MM-DD" Width="155" Margin="0,0,8,6" />
+        <TextBox Text="{Binding DateTo}" Classes="mono" PlaceholderText="To YYYY-MM-DD" Width="155" Margin="0,0,8,6" />
         <Button Content="Income" Classes="pill" Classes.active="{Binding FilterIncome}" Command="{Binding ToggleTypeFilterCommand}" CommandParameter="Income" Margin="0,0,4,6" />
         <Button Content="Fixed" Classes="pill" Classes.active="{Binding FilterFixed}" Command="{Binding ToggleTypeFilterCommand}" CommandParameter="Fixed" Margin="0,0,4,6" />
         <Button Content="Cyclical" Classes="pill" Classes.active="{Binding FilterCyclical}" Command="{Binding ToggleTypeFilterCommand}" CommandParameter="Cyclical" Margin="0,0,4,6" />
@@ -72,9 +72,9 @@
       <StackPanel Spacing="10">
         <TextBlock Text="{Binding EditorTitle}" Classes="section-title" />
         <Grid ColumnDefinitions="130,130,*,160,160,160" ColumnSpacing="8">
-          <TextBox Grid.Column="0" Text="{Binding EditorDate}" Classes="mono" Watermark="YYYY-MM-DD" />
-          <TextBox Grid.Column="1" Text="{Binding EditorAmount}" Classes="mono" Watermark="-25.00" />
-          <TextBox Grid.Column="2" Text="{Binding EditorDescription}" Watermark="Description" />
+          <TextBox Grid.Column="0" Text="{Binding EditorDate}" Classes="mono" PlaceholderText="YYYY-MM-DD" />
+          <TextBox Grid.Column="1" Text="{Binding EditorAmount}" Classes="mono" PlaceholderText="-25.00" />
+          <TextBox Grid.Column="2" Text="{Binding EditorDescription}" PlaceholderText="Description" />
           <ComboBox Grid.Column="3" ItemsSource="{Binding Accounts}" SelectedItem="{Binding EditorAccount}" PlaceholderText="Account" HorizontalAlignment="Stretch">
             <ComboBox.ItemTemplate>
               <DataTemplate x:DataType="models:Account">

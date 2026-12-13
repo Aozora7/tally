@@ -1,6 +1,6 @@
 # Tally — Agent Guide
 
-Tally is a local-first Windows desktop personal finance and investment portfolio tracker built with **C# / .NET 10 + Avalonia UI 11**. All data is stored locally in SQLite with optional Google Drive sync (`ExportedState` v3 JSON) and Yahoo Finance price fetching.
+Tally is a local-first Windows desktop personal finance and investment portfolio tracker built with **C# / .NET 10 + Avalonia UI 12**. All data is stored locally in SQLite with optional Google Drive sync (`ExportedState` v3 JSON) and Yahoo Finance price fetching.
 
 ---
 
@@ -16,12 +16,12 @@ Tally is a local-first Windows desktop personal finance and investment portfolio
 
 - **Projects (`Tally.sln`):**
   - `src/Tally.Core` (`net10.0`) — Pure .NET class library (models, SQLite persistence, stores, domain algorithms, Yahoo Finance client, Google OAuth & Drive sync). Zero Avalonia dependency.
-  - `src/Tally.App` (`net10.0`, `WinExe`, `AssemblyName=Tally`) — Avalonia 11 desktop executable with DI, views, ViewModels, custom chart controls, and modals.
+  - `src/Tally.App` (`net10.0`, `WinExe`, `AssemblyName=Tally`) — Avalonia 12 desktop executable with DI, views, ViewModels, custom chart controls, and modals.
   - `tests/Tally.Tests` (`net10.0`, xUnit) — Unit and optional local-fixture integration tests.
   - `publish.ps1` — Cleans old release outputs and publishes a compressed self-contained single-file `publish\Tally.exe`.
 - **Runtime & UI:**
   - **.NET 10** (`net10.0`), strict C# (`<Nullable>enable</Nullable>`, `<ImplicitUsings>enable</ImplicitUsings>`).
-  - **Avalonia UI 11.3** (`Avalonia.Desktop`, `Avalonia.Themes.Fluent`, `Avalonia.Fonts.Inter`, `Avalonia.Controls.DataGrid`).
+  - **Avalonia UI 12.2** (`Avalonia.Desktop`, `Avalonia.Themes.Fluent`, `Avalonia.Fonts.Inter`, `Avalonia.Controls.DataGrid`).
   - **MVVM:** `CommunityToolkit.Mvvm` (`[ObservableObject]`, `[ObservableProperty]`, `[RelayCommand]`). Keep code-behind minimal (pure view wiring like focus, dialogs, drag-and-drop, and chart hover overlay positioning).
   - **Compiled Bindings:** `<AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>` is enabled; declare `x:DataType` on every View and `DataTemplate`.
   - **Charts:** `LiveChartsCore.SkiaSharpView.Avalonia` (LiveCharts2) wrapped in reusable `CartesianChartCard` and `PieChartCard` controls with custom XAML hover tooltip overlays, bar hover highlight bands, and line crosshair + value circle overlays.

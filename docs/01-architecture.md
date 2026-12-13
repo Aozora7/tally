@@ -46,7 +46,7 @@ D:\Code\tally2\
 │   │       ├── GoogleDriveClient.cs         # Drive API v3 appDataFolder CRUD
 │   │       ├── BackupManager.cs             # Daily rotating backup-YYYY-MM-DD.json & pruning
 │   │       └── SyncCoordinator.cs           # 5s debounce, startup conflict check, flush-on-close
-│   └── Tally.App/                           # Avalonia 11 Windows desktop executable
+│   └── Tally.App/                           # Avalonia 12 Windows desktop executable
 │       ├── Program.cs
 │       ├── App.axaml / App.axaml.cs         # DI bootstrap, theme, unhandled exception handling
 │       ├── Styles/

@@ -13,7 +13,7 @@
 
     <!-- Filter Bar -->
     <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
-      <TextBox Text="{Binding SearchText}" Watermark="Search ticker or date..." Width="200" Margin="0,0,8,6" />
+      <TextBox Text="{Binding SearchText}" PlaceholderText="Search ticker or date..." Width="200" Margin="0,0,8,6" />
       <ComboBox ItemsSource="{Binding Securities}" SelectedItem="{Binding FilterSecurity}" PlaceholderText="All Securities" Width="170" Margin="0,0,8,6">
         <ComboBox.ItemTemplate>
           <DataTemplate x:DataType="models:Security">
@@ -32,7 +32,7 @@
       <StackPanel Spacing="10">
         <TextBlock Text="{Binding EditorTitle}" Classes="section-title" />
         <Grid ColumnDefinitions="130,100,180,120,130,110" ColumnSpacing="8">
-          <TextBox Grid.Column="0" Text="{Binding EditorDate}" Classes="mono" Watermark="YYYY-MM-DD" />
+          <TextBox Grid.Column="0" Text="{Binding EditorDate}" Classes="mono" PlaceholderText="YYYY-MM-DD" />
           <ComboBox Grid.Column="1" ItemsSource="{Binding TradeTypes}" SelectedItem="{Binding EditorType}" HorizontalAlignment="Stretch" />
           <ComboBox Grid.Column="2" ItemsSource="{Binding Securities}" SelectedItem="{Binding EditorSecurity}" PlaceholderText="Security" HorizontalAlignment="Stretch">
             <ComboBox.ItemTemplate>
@@ -41,9 +41,9 @@
               </DataTemplate>
             </ComboBox.ItemTemplate>
           </ComboBox>
-          <TextBox Grid.Column="3" Text="{Binding EditorUnits}" Classes="mono" Watermark="Units" />
-          <TextBox Grid.Column="4" Text="{Binding EditorPrice}" Classes="mono" Watermark="Price" />
-          <TextBox Grid.Column="5" Text="{Binding EditorFees}" Classes="mono" Watermark="Fees" />
+          <TextBox Grid.Column="3" Text="{Binding EditorUnits}" Classes="mono" PlaceholderText="Units" />
+          <TextBox Grid.Column="4" Text="{Binding EditorPrice}" Classes="mono" PlaceholderText="Price" />
+          <TextBox Grid.Column="5" Text="{Binding EditorFees}" Classes="mono" PlaceholderText="Fees" />
         </Grid>
         <TextBlock Text="{Binding EditorError}" Foreground="#E05252" FontSize="12" IsVisible="{Binding EditorError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         <StackPanel Orientation="Horizontal" Spacing="8">

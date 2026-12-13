@@ -22,7 +22,7 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:AllocationRuleLineViewModel">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,4">
-                  <TextBox Grid.Column="0" Text="{Binding Equation}" Classes="mono" Watermark="e.g. Total * 0.85 = (EQ1.DE + EQ2.DE)" />
+                  <TextBox Grid.Column="0" Text="{Binding Equation}" Classes="mono" PlaceholderText="e.g. Total * 0.85 = (EQ1.DE + EQ2.DE)" />
                   <Button Grid.Column="1"
                           Classes="icon-btn"
                           ToolTip.Tip="Remove Rule"
@@ -109,7 +109,7 @@
 
           <StackPanel Spacing="4" MaxWidth="260" HorizontalAlignment="Left">
             <TextBlock Text="Transaction Amount" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
-            <TextBox Text="{Binding RebalanceAmountText}" Classes="mono" Watermark="e.g. 1000 or -500" />
+            <TextBox Text="{Binding RebalanceAmountText}" Classes="mono" PlaceholderText="e.g. 1000 or -500" />
           </StackPanel>
 
           <Border Classes="card"

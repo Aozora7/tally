@@ -89,10 +89,10 @@
               <StackPanel Spacing="10" IsVisible="{Binding !HasEnvCredentials}">
                 <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto" RowSpacing="10">
                   <TextBlock Grid.Row="0" Grid.Column="0" Text="Client ID" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
-                  <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding GoogleClientId}" Watermark="OAuth 2.0 Desktop Client ID" />
+                  <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding GoogleClientId}" PlaceholderText="OAuth 2.0 Desktop Client ID" />
 
                   <TextBlock Grid.Row="1" Grid.Column="0" Text="Client Secret" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
-                  <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding GoogleClientSecret}" PasswordChar="•" Watermark="OAuth 2.0 Client Secret" />
+                  <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding GoogleClientSecret}" PasswordChar="•" PlaceholderText="OAuth 2.0 Client Secret" />
                 </Grid>
                 <Button Content="Save Credentials" Classes="subtle" HorizontalAlignment="Left" Command="{Binding SaveGoogleCredentialsCommand}" />
               </StackPanel>

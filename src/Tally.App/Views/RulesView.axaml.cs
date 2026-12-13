@@ -14,6 +14,7 @@ public partial class RulesView : UserControl
     private static readonly IBrush DefaultRowBorderBrush = new SolidColorBrush(Color.Parse("#2C2E33"));
 
     private Point? _dragStartPoint;
+    private PointerPressedEventArgs? _dragPressedEvent;
     private RuleRowViewModel? _dragCandidate;
     private Border? _highlightedRow;
 
@@ -33,16 +34,18 @@ public partial class RulesView : UserControl
         if (sender is Border border && border.DataContext is RuleRowViewModel row)
         {
             _dragStartPoint = e.GetPosition(this);
+            _dragPressedEvent = e;
             _dragCandidate = row;
         }
     }
 
     private async void OnRowPointerMoved(object? sender, PointerEventArgs e)
     {
-        if (_dragStartPoint is null || _dragCandidate is null) return;
+        if (_dragStartPoint is null || _dragPressedEvent is null || _dragCandidate is null) return;
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {
             _dragStartPoint = null;
+            _dragPressedEvent = null;
             _dragCandidate = null;
             return;
         }
@@ -51,18 +54,21 @@ public partial class RulesView : UserControl
         if (Math.Abs(delta.Y) < 6 && Math.Abs(delta.X) < 6) return;
 
         var dragged = _dragCandidate;
+        var pressedEvent = _dragPressedEvent;
         _dragStartPoint = null;
+        _dragPressedEvent = null;
         _dragCandidate = null;
 
         var transfer = new DataTransfer();
         transfer.Add(DataTransferItem.Create(DragFormat, dragged.Index.ToString()));
-        await DragDrop.DoDragDropAsync(e, transfer, DragDropEffects.Move);
+        await DragDrop.DoDragDropAsync(pressedEvent, transfer, DragDropEffects.Move);
         ClearHighlight();
     }
 
     private void OnRowPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
         _dragStartPoint = null;
+        _dragPressedEvent = null;
         _dragCandidate = null;
     }
 

@@ -15,7 +15,7 @@
     <!-- Header -->
     <Grid DockPanel.Dock="Top" ColumnDefinitions="*,260,Auto" ColumnSpacing="12" Margin="0,0,0,16">
       <TextBlock Text="{Binding HeaderTitle}" Classes="page-title" VerticalAlignment="Center" />
-      <TextBox Grid.Column="1" Text="{Binding SearchText}" Watermark="Filter triage..." VerticalAlignment="Center" />
+      <TextBox Grid.Column="1" Text="{Binding SearchText}" PlaceholderText="Filter triage..." VerticalAlignment="Center" />
       <Button Grid.Column="2" Content="Apply Rules (Ctrl+R)" Classes="secondary" Command="{Binding OpenApplyRulesCommand}" />
     </Grid>
 
@@ -27,8 +27,8 @@
           <StackPanel Spacing="12">
             <!-- Header Row: Editable Date + Description + Amount -->
             <Grid ColumnDefinitions="130,*,Auto" ColumnSpacing="10">
-              <TextBox Grid.Column="0" Text="{Binding EditDate}" Classes="mono" Watermark="YYYY-MM-DD" />
-              <TextBox Grid.Column="1" Text="{Binding EditDescription}" Watermark="Description" />
+              <TextBox Grid.Column="0" Text="{Binding EditDate}" Classes="mono" PlaceholderText="YYYY-MM-DD" />
+              <TextBox Grid.Column="1" Text="{Binding EditDescription}" PlaceholderText="Description" />
               <TextBlock Grid.Column="2"
                          Text="{Binding SelectedAmountDisplay}"
                          Foreground="{Binding SelectedAmountBrush}"
@@ -125,8 +125,8 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:SplitPartViewModel">
                     <Grid ColumnDefinitions="110,*,160,160,Auto" ColumnSpacing="8" Margin="0,4">
-                      <TextBox Grid.Column="0" Text="{Binding AmountText}" Classes="mono" Watermark="0.00" />
-                      <TextBox Grid.Column="1" Text="{Binding Description}" Watermark="Part description" />
+                      <TextBox Grid.Column="0" Text="{Binding AmountText}" Classes="mono" PlaceholderText="0.00" />
+                      <TextBox Grid.Column="1" Text="{Binding Description}" PlaceholderText="Part description" />
                       <ComboBox Grid.Column="2"
                                 ItemsSource="{Binding $parent[UserControl].((vm:TriageViewModel)DataContext).AvailableCategories}"
                                 SelectedItem="{Binding SelectedCategory}"

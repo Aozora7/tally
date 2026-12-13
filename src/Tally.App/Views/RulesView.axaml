@@ -21,11 +21,11 @@
         <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
           <StackPanel Grid.Column="0" Spacing="4">
             <TextBlock Text="Rule Name" Classes="muted" />
-            <TextBox Text="{Binding EditorName}" Watermark="e.g. Groceries" />
+            <TextBox Text="{Binding EditorName}" PlaceholderText="e.g. Groceries" />
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="4">
             <TextBlock Text="Description Regex (case-insensitive)" Classes="muted" />
-            <TextBox Text="{Binding EditorPattern}" Classes="mono" Watermark="e.g. supermarket|groceries" />
+            <TextBox Text="{Binding EditorPattern}" Classes="mono" PlaceholderText="e.g. supermarket|groceries" />
             <TextBlock Text="{Binding RegexStatusText}"
                        FontSize="11"
                        Foreground="#52C478"
@@ -40,19 +40,19 @@
         <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="10">
           <StackPanel Grid.Column="0" Spacing="4">
             <TextBlock Text="Min Amount" Classes="muted" />
-            <TextBox Text="{Binding EditorMinAmount}" Classes="mono" Watermark="-100.00" />
+            <TextBox Text="{Binding EditorMinAmount}" Classes="mono" PlaceholderText="-100.00" />
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="4">
             <TextBlock Text="Max Amount" Classes="muted" />
-            <TextBox Text="{Binding EditorMaxAmount}" Classes="mono" Watermark="500.00" />
+            <TextBox Text="{Binding EditorMaxAmount}" Classes="mono" PlaceholderText="500.00" />
           </StackPanel>
           <StackPanel Grid.Column="2" Spacing="4">
             <TextBlock Text="Min Date" Classes="muted" />
-            <TextBox Text="{Binding EditorMinDate}" Classes="mono" Watermark="YYYY-MM-DD" />
+            <TextBox Text="{Binding EditorMinDate}" Classes="mono" PlaceholderText="YYYY-MM-DD" />
           </StackPanel>
           <StackPanel Grid.Column="3" Spacing="4">
             <TextBlock Text="Max Date" Classes="muted" />
-            <TextBox Text="{Binding EditorMaxDate}" Classes="mono" Watermark="YYYY-MM-DD" />
+            <TextBox Text="{Binding EditorMaxDate}" Classes="mono" PlaceholderText="YYYY-MM-DD" />
           </StackPanel>
         </Grid>
 
