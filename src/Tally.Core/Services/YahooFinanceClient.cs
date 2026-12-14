@@ -374,6 +374,7 @@ public sealed class PriceRefreshService
         var now = DateOnly.FromDateTime(DateTime.Now);
         var currentYm = $"{now.Year:D4}-{now.Month:D2}";
         var errors = new List<string>();
+        var allEntries = new List<SecurityPriceCacheEntry>();
         int updated = 0;
 
         foreach (var sec in active)
@@ -385,7 +386,7 @@ public sealed class PriceRefreshService
 
             var firstYm = secTrades.Count > 0 ? secTrades[0].Date[..7] : currentYm;
             var prevYm = PortfolioCheckpoints.PreviousMonth(currentYm);
-            var entries = new List<SecurityPriceCacheEntry>();
+            int entriesBefore = allEntries.Count;
 
             if (string.CompareOrdinal(firstYm, prevYm) <= 0)
             {
@@ -403,7 +404,7 @@ public sealed class PriceRefreshService
                         {
                             if (string.CompareOrdinal(ym, currentYm) < 0)
                             {
-                                entries.Add(new SecurityPriceCacheEntry
+                                allEntries.Add(new SecurityPriceCacheEntry
                                 {
                                     Id = $"{sec.Id}_{ym}",
                                     SecurityId = sec.Id,
@@ -426,7 +427,7 @@ public sealed class PriceRefreshService
                 var curPrice = await _yahoo.FetchCurrentPriceAsync(sec.Ticker, ct);
                 if (curPrice.HasValue)
                 {
-                    entries.Add(new SecurityPriceCacheEntry
+                    allEntries.Add(new SecurityPriceCacheEntry
                     {
                         Id = $"{sec.Id}_{currentYm}",
                         SecurityId = sec.Id,
@@ -441,11 +442,15 @@ public sealed class PriceRefreshService
                 errors.Add($"{sec.Ticker} current: {ex.Message}");
             }
 
-            if (entries.Count > 0)
+            if (allEntries.Count > entriesBefore)
             {
-                _store.SetSecurityPriceEntries(entries);
                 updated++;
             }
+        }
+
+        if (allEntries.Count > 0)
+        {
+            _store.SetSecurityPriceEntries(allEntries);
         }
 
         return (updated, errors);
@@ -461,7 +466,7 @@ public sealed class PriceRefreshService
         var endIso = endDate.ToString("yyyy-MM-dd");
 
         var errors = new List<string>();
-        int refreshed = 0;
+        var updates = new List<SecurityPerformanceBatchUpdate>();
 
         foreach (var sec in active)
         {
@@ -495,11 +500,6 @@ public sealed class PriceRefreshService
                     Price = p.Price
                 }).ToList();
 
-                if (usedFullRange)
-                    _store.ReplaceDailyPerformancePrices(sec.Id, null, null, dailyEntities);
-                else
-                    _store.ReplaceDailyPerformancePrices(sec.Id, startIso, endIso, dailyEntities);
-
                 var intradayEntities = intradayRes.Select(p => new SecurityPerformanceIntradayPrice
                 {
                     SecurityId = sec.Id,
@@ -507,19 +507,22 @@ public sealed class PriceRefreshService
                     Price = p.Price
                 }).ToList();
 
-                _store.ReplaceIntradayPerformancePrices(sec.Id, intradayEntities);
-
-                if (!string.IsNullOrWhiteSpace(inceptionDate))
-                {
-                    _store.UpsertPerformanceMetadata(new SecurityPerformanceMetadata
+                var metadata = !string.IsNullOrWhiteSpace(inceptionDate)
+                    ? new SecurityPerformanceMetadata
                     {
                         SecurityId = sec.Id,
                         InceptionDate = inceptionDate,
                         CacheVersion = YahooFinanceClient.PerformanceCacheVersion
-                    });
-                }
+                    }
+                    : null;
 
-                refreshed++;
+                updates.Add(new SecurityPerformanceBatchUpdate(
+                    sec.Id,
+                    usedFullRange ? null : startIso,
+                    usedFullRange ? null : endIso,
+                    dailyEntities,
+                    intradayEntities,
+                    metadata));
             }
             catch (Exception ex)
             {
@@ -527,6 +530,11 @@ public sealed class PriceRefreshService
             }
         }
 
-        return (refreshed, errors);
+        if (updates.Count > 0)
+        {
+            _store.ApplyPerformancePriceUpdates(updates);
+        }
+
+        return (updates.Count, errors);
     }
 }

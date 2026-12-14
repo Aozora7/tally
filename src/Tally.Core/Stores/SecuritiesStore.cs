@@ -4,6 +4,14 @@ using Tally.Core.Persistence;
 
 namespace Tally.Core.Stores;
 
+public sealed record SecurityPerformanceBatchUpdate(
+    string SecurityId,
+    string? DailyStartDateInclusive,
+    string? DailyEndDateExclusive,
+    IReadOnlyList<SecurityPerformancePrice> DailyPrices,
+    IReadOnlyList<SecurityPerformanceIntradayPrice> IntradayPrices,
+    SecurityPerformanceMetadata? Metadata);
+
 public sealed class SecuritiesStore
 {
     private readonly SqliteWriteQueue _writeQueue;
@@ -478,6 +486,126 @@ public sealed class SecuritiesStore
             cmd.Parameters.AddWithValue("$inc", meta.InceptionDate);
             cmd.Parameters.AddWithValue("$ver", (object?)meta.CacheVersion ?? DBNull.Value);
             await cmd.ExecuteNonQueryAsync();
+        });
+
+        NotifyAll();
+    }
+
+    public void ApplyPerformancePriceUpdates(IEnumerable<SecurityPerformanceBatchUpdate> updates)
+    {
+        var batch = updates.ToList();
+        if (batch.Count == 0) return;
+
+        foreach (var u in batch)
+        {
+            if (u.DailyStartDateInclusive is not null && u.DailyEndDateExclusive is not null)
+            {
+                _performancePrices.RemoveAll(p =>
+                    p.SecurityId == u.SecurityId &&
+                    string.CompareOrdinal(p.Date, u.DailyStartDateInclusive) >= 0 &&
+                    string.CompareOrdinal(p.Date, u.DailyEndDateExclusive) < 0);
+            }
+            else
+            {
+                _performancePrices.RemoveAll(p => p.SecurityId == u.SecurityId);
+            }
+            _performancePrices.AddRange(u.DailyPrices);
+
+            _intradayPrices.RemoveAll(p => p.SecurityId == u.SecurityId);
+            _intradayPrices.AddRange(u.IntradayPrices);
+
+            if (u.Metadata is not null)
+            {
+                _performanceMetadata[u.Metadata.SecurityId] = u.Metadata;
+            }
+        }
+
+        _writeQueue.Enqueue(async conn =>
+        {
+            await using var tx = (SqliteTransaction)await conn.BeginTransactionAsync();
+
+            await using var delDailyRange = conn.CreateCommand();
+            delDailyRange.Transaction = tx;
+            delDailyRange.CommandText = "DELETE FROM security_performance_prices WHERE security_id = $sec AND date >= $s AND date < $e";
+            var pDdrSec = delDailyRange.Parameters.Add("$sec", SqliteType.Text);
+            var pDdrS = delDailyRange.Parameters.Add("$s", SqliteType.Text);
+            var pDdrE = delDailyRange.Parameters.Add("$e", SqliteType.Text);
+
+            await using var delDailyAll = conn.CreateCommand();
+            delDailyAll.Transaction = tx;
+            delDailyAll.CommandText = "DELETE FROM security_performance_prices WHERE security_id = $sec";
+            var pDdaSec = delDailyAll.Parameters.Add("$sec", SqliteType.Text);
+
+            await using var insDaily = conn.CreateCommand();
+            insDaily.Transaction = tx;
+            insDaily.CommandText = "INSERT OR REPLACE INTO security_performance_prices (security_id, date, price) VALUES ($sec, $d, $p)";
+            var pIdSec = insDaily.Parameters.Add("$sec", SqliteType.Text);
+            var pIdD = insDaily.Parameters.Add("$d", SqliteType.Text);
+            var pIdP = insDaily.Parameters.Add("$p", SqliteType.Integer);
+
+            await using var delIntra = conn.CreateCommand();
+            delIntra.Transaction = tx;
+            delIntra.CommandText = "DELETE FROM security_performance_intraday_prices WHERE security_id = $sec";
+            var pDiSec = delIntra.Parameters.Add("$sec", SqliteType.Text);
+
+            await using var insIntra = conn.CreateCommand();
+            insIntra.Transaction = tx;
+            insIntra.CommandText = "INSERT OR REPLACE INTO security_performance_intraday_prices (security_id, timestamp, price) VALUES ($sec, $ts, $p)";
+            var pIiSec = insIntra.Parameters.Add("$sec", SqliteType.Text);
+            var pIiTs = insIntra.Parameters.Add("$ts", SqliteType.Integer);
+            var pIiP = insIntra.Parameters.Add("$p", SqliteType.Integer);
+
+            await using var upsertMeta = conn.CreateCommand();
+            upsertMeta.Transaction = tx;
+            upsertMeta.CommandText = "INSERT OR REPLACE INTO security_performance_metadata (security_id, inception_date, cache_version) VALUES ($sec, $inc, $ver)";
+            var pMetaSec = upsertMeta.Parameters.Add("$sec", SqliteType.Text);
+            var pMetaInc = upsertMeta.Parameters.Add("$inc", SqliteType.Text);
+            var pMetaVer = upsertMeta.Parameters.Add("$ver", SqliteType.Integer);
+
+            foreach (var u in batch)
+            {
+                if (u.DailyStartDateInclusive is not null && u.DailyEndDateExclusive is not null)
+                {
+                    pDdrSec.Value = u.SecurityId;
+                    pDdrS.Value = u.DailyStartDateInclusive;
+                    pDdrE.Value = u.DailyEndDateExclusive;
+                    await delDailyRange.ExecuteNonQueryAsync();
+                }
+                else
+                {
+                    pDdaSec.Value = u.SecurityId;
+                    await delDailyAll.ExecuteNonQueryAsync();
+                }
+
+                foreach (var item in u.DailyPrices)
+                {
+                    pIdSec.Value = item.SecurityId;
+                    pIdD.Value = item.Date;
+                    pIdP.Value = item.Price;
+                    await insDaily.ExecuteNonQueryAsync();
+                }
+
+                pDiSec.Value = u.SecurityId;
+                await delIntra.ExecuteNonQueryAsync();
+
+                foreach (var item in u.IntradayPrices)
+                {
+                    pIiSec.Value = item.SecurityId;
+                    pIiTs.Value = item.Timestamp;
+                    pIiP.Value = item.Price;
+                    await insIntra.ExecuteNonQueryAsync();
+                }
+
+                if (u.Metadata is not null)
+                {
+                    pMetaSec.Value = u.Metadata.SecurityId;
+                    pMetaInc.Value = u.Metadata.InceptionDate;
+                    pMetaVer.Value = (object?)u.Metadata.CacheVersion ?? DBNull.Value;
+                    await upsertMeta.ExecuteNonQueryAsync();
+                }
+            }
+
+            await tx.CommitAsync();
         });
 
         NotifyAll();
