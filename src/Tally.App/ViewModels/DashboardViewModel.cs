@@ -113,18 +113,50 @@ public sealed partial class DashboardViewModel : ViewModelBase
             : ChartHelpers.ParseBrush("#E05252");
         TransactionCountDisplay = summary.TransactionCount.ToString("N0", CultureInfo.InvariantCulture);
 
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var (firstDataDate, lastDataDate) = ComputeDatasetDateRange(txns, cats, today);
+
         // 2. Monthly Expenses by Type
-        BuildMonthlyExpensesChart(txns, cats, currency, privacy);
+        BuildMonthlyExpensesChart(txns, cats, currency, privacy, today, firstDataDate, lastDataDate);
 
         // 3. Yearly Category Spending & Donut (top 8)
-        BuildCategoryCharts(txns, cats, currency, privacy);
+        BuildCategoryCharts(txns, cats, currency, privacy, today, firstDataDate, lastDataDate);
+    }
+
+    private static (DateOnly? FirstDate, DateOnly? LastDate) ComputeDatasetDateRange(
+        IReadOnlyList<Core.Models.Transaction> txns,
+        IReadOnlyList<Core.Models.Category> cats,
+        DateOnly today)
+    {
+        var excludedCatIds = cats
+            .Where(c => c.ExcludeFromReports)
+            .Select(c => c.Id)
+            .ToHashSet(StringComparer.Ordinal);
+
+        DateOnly? minDate = null;
+        DateOnly? maxDate = null;
+
+        foreach (var t in txns)
+        {
+            if (!string.IsNullOrEmpty(t.CategoryId) && excludedCatIds.Contains(t.CategoryId)) continue;
+            if (!DateOnly.TryParseExact(t.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)) continue;
+            if (d > today) continue;
+
+            if (minDate is null || d < minDate) minDate = d;
+            if (maxDate is null || d > maxDate) maxDate = d;
+        }
+
+        return (minDate, maxDate);
     }
 
     private void BuildMonthlyExpensesChart(
         IReadOnlyList<Core.Models.Transaction> txns,
         IReadOnlyList<Core.Models.Category> cats,
         string currency,
-        bool privacy)
+        bool privacy,
+        DateOnly today,
+        DateOnly? firstDataDate,
+        DateOnly? lastDataDate)
     {
         var monthly = PivotTableCalculator.ComputeMonthlyPivotTable(txns, cats);
         var yearMonths = monthly.Select(m => m.YearMonth).ToList();
@@ -184,9 +216,7 @@ public sealed partial class DashboardViewModel : ViewModelBase
 
         if (_monthlyTrendKey is not null && monthly.Count > 0)
         {
-            var currentYearStr = DateTime.Now.Year.ToString(CultureInfo.InvariantCulture);
-            var currentYm = DateTime.Now.ToString("yyyy-MM", CultureInfo.InvariantCulture);
-            bool hasCurrentYear = monthly.Any(m => m.YearMonth.StartsWith(currentYearStr, StringComparison.Ordinal));
+            bool hasCurrentYear = lastDataDate is { } ld && ld.Year == today.Year;
 
             var yearlySums = new Dictionary<int, double>();
             foreach (var m in monthly)
@@ -217,7 +247,7 @@ public sealed partial class DashboardViewModel : ViewModelBase
 
             activeTrendLabel = label;
             activeTrendSwatch = swatch;
-            activeTrend = SpendingTrendCalculator.Compute(points, hasCurrentYear);
+            activeTrend = SpendingTrendCalculator.Compute(points, hasCurrentYear, today, firstDataDate, lastDataDate);
 
             if (activeTrend.HasTrend)
             {
@@ -225,19 +255,23 @@ public sealed partial class DashboardViewModel : ViewModelBase
                 if (_monthlyTrendKey is "Cyclical" or "Irregular")
                 {
                     var activeIndices = new List<int>(monthly.Count);
-                    var completedActiveIndices = new List<int>(monthly.Count);
+                    var fullActiveIndices = new List<int>(monthly.Count);
                     for (int i = 0; i < monthly.Count; i++)
                     {
-                        if (!TryParseYearMonth(monthly[i].YearMonth, out int y, out _)) continue;
+                        if (!TryParseYearMonth(monthly[i].YearMonth, out int y, out int mo)) continue;
                         if (y < activeTrend.FirstActiveYear) continue;
                         activeIndices.Add(i);
-                        if (!string.Equals(monthly[i].YearMonth, currentYm, StringComparison.Ordinal))
+
+                        bool isPartialStart = firstDataDate is { } fd && fd.Year == y && fd.Month == mo && fd.Day > 7;
+                        int daysInMonth = DateTime.DaysInMonth(y, mo);
+                        bool isPartialEnd = lastDataDate is { } ldt && ldt.Year == y && ldt.Month == mo && ldt.Day < daysInMonth - 4;
+                        if (!isPartialStart && !isPartialEnd)
                         {
-                            completedActiveIndices.Add(i);
+                            fullActiveIndices.Add(i);
                         }
                     }
 
-                    var baseIndices = completedActiveIndices.Count > 0 ? completedActiveIndices : activeIndices;
+                    var baseIndices = fullActiveIndices.Count > 0 ? fullActiveIndices : activeIndices;
                     if (baseIndices.Count > 0)
                     {
                         double baseSum = 0.0;
@@ -310,7 +344,10 @@ public sealed partial class DashboardViewModel : ViewModelBase
         IReadOnlyList<Core.Models.Transaction> txns,
         IReadOnlyList<Core.Models.Category> cats,
         string currency,
-        bool privacy)
+        bool privacy,
+        DateOnly today,
+        DateOnly? firstDataDate,
+        DateOnly? lastDataDate)
     {
         var allSpending = TransactionAnalytics.ComputeYearlyCategorySpending(txns, cats);
         var spending = allSpending.Take(8).ToList();
@@ -364,9 +401,8 @@ public sealed partial class DashboardViewModel : ViewModelBase
 
         if (_yearlyCategoryTrendKey is not null && allYears.Count > 0)
         {
-            int currentYear = DateTime.Now.Year;
-            var currentYearStr = currentYear.ToString(CultureInfo.InvariantCulture);
-            bool hasCurrentYear = allSpending.Any(c => c.YearlyBreakdown.Any(y => y.Year == currentYearStr));
+            int currentYear = today.Year;
+            bool hasCurrentYear = lastDataDate is { } ld && ld.Year == currentYear;
 
             List<YearlySpendingPoint> trendInput;
             string label;
@@ -410,7 +446,7 @@ public sealed partial class DashboardViewModel : ViewModelBase
 
             activeTrendLabel = label;
             activeTrendSwatch = swatch;
-            activeTrend = SpendingTrendCalculator.Compute(trendInput, hasCurrentYear);
+            activeTrend = SpendingTrendCalculator.Compute(trendInput, hasCurrentYear, today, firstDataDate, lastDataDate);
 
             if (activeTrend.HasTrend)
             {
@@ -418,19 +454,19 @@ public sealed partial class DashboardViewModel : ViewModelBase
                 if (!string.Equals(_yearlyCategoryTrendKey, TotalTrendKey, StringComparison.Ordinal) && selectedIdx > 0)
                 {
                     var activeIndices = new List<int>(allYears.Count);
-                    var completedActiveIndices = new List<int>(allYears.Count);
+                    var fullActiveIndices = new List<int>(allYears.Count);
                     for (int i = 0; i < allYears.Count; i++)
                     {
                         if (!int.TryParse(allYears[i], CultureInfo.InvariantCulture, out int yr)) continue;
                         if (yr < activeTrend.FirstActiveYear) continue;
                         activeIndices.Add(i);
-                        if (yr < currentYear)
+                        if (SpendingTrendCalculator.ComputeYearCoverage(yr, firstDataDate, lastDataDate, currentYear) >= 0.9999)
                         {
-                            completedActiveIndices.Add(i);
+                            fullActiveIndices.Add(i);
                         }
                     }
 
-                    var baseIndices = completedActiveIndices.Count > 0 ? completedActiveIndices : activeIndices;
+                    var baseIndices = fullActiveIndices.Count > 0 ? fullActiveIndices : activeIndices;
                     if (baseIndices.Count > 0)
                     {
                         double baseSum = 0.0;

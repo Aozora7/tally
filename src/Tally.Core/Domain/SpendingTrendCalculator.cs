@@ -24,16 +24,49 @@ public sealed record SpendingTrendResult(
 
 public static class SpendingTrendCalculator
 {
+    public static double ComputeYearCoverage(
+        int year,
+        DateOnly? firstDataDate,
+        DateOnly? lastDataDate,
+        int currentYear)
+    {
+        double daysInYear = DateTime.IsLeapYear(year) ? 366.0 : 365.0;
+
+        int startDay = 1;
+        if (firstDataDate is { } first && first.Year == year && !(first.Month == 1 && first.Day <= 7))
+        {
+            startDay = first.DayOfYear;
+        }
+
+        int endDay = (int)daysInYear;
+        if (lastDataDate is { } last && last.Year == year && (year == currentYear || !(last.Month == 12 && last.Day >= 25)))
+        {
+            endDay = last.DayOfYear;
+        }
+
+        int coveredDays = Math.Max(1, endDay - startDay + 1);
+        return Math.Clamp(coveredDays / daysInYear, 1.0 / daysInYear, 1.0);
+    }
+
     public static SpendingTrendResult Compute(
         IReadOnlyList<YearlySpendingPoint> yearlyPoints,
         bool hasCurrentYearInDataset,
-        DateOnly? asOfDate = null)
+        DateOnly? asOfDate = null,
+        DateOnly? firstDataDate = null,
+        DateOnly? lastDataDate = null)
     {
         var today = asOfDate ?? DateOnly.FromDateTime(DateTime.Now);
         int currentYear = today.Year;
         int nextYear = currentYear + 1;
-        double daysInYear = DateTime.IsLeapYear(currentYear) ? 366.0 : 365.0;
-        double f = Math.Clamp(today.DayOfYear / daysInYear, 1.0 / daysInYear, 1.0);
+
+        DateOnly? effectiveLastDate = lastDataDate is { } l
+            ? (l <= today ? l : today)
+            : (hasCurrentYearInDataset ? today : null);
+
+        double currentDaysInYear = DateTime.IsLeapYear(currentYear) ? 366.0 : 365.0;
+        double fCurr = hasCurrentYearInDataset
+            ? ComputeYearCoverage(currentYear, firstDataDate, effectiveLastDate, currentYear)
+            : Math.Clamp(today.DayOfYear / currentDaysInYear, 1.0 / currentDaysInYear, 1.0);
 
         // Filter to <= currentYear, group/deduplicate by Year, and sort ascending
         var merged = yearlyPoints
@@ -72,36 +105,60 @@ public static class SpendingTrendCalculator
                 NextYearEstimateDollars: 0.0,
                 FirstActiveYear: merged.Count > 0 ? merged[0].Year : currentYear,
                 LastDataYear: merged.Count > 0 ? merged[^1].Year : currentYear,
-                CurrentYearElapsedFraction: f);
+                CurrentYearElapsedFraction: fCurr);
         }
 
-        // Compute historical prior for currentYear from completed years
-        double priorCurrentYear;
-        if (completed.Count >= 2)
+        // Unified list of active years with their proportional date coverage
+        var activeYears = new List<(int Year, double Amount, double Coverage)>(completed.Count + (hasCurrentYearInDataset ? 1 : 0));
+        foreach (var p in completed)
+        {
+            double cov = ComputeYearCoverage(p.Year, firstDataDate, effectiveLastDate, currentYear);
+            activeYears.Add((p.Year, Math.Max(0.0, p.AmountDollars), cov));
+        }
+
+        double currentYtd = 0.0;
+        if (hasCurrentYearInDataset)
+        {
+            currentYtd = Math.Max(0.0, currentPoint?.AmountDollars ?? 0.0);
+            activeYears.Add((currentYear, currentYtd, fCurr));
+        }
+
+        // Compute prior function for any partial year from full years (or pooled rate if none)
+        var fullYears = activeYears.Where(a => a.Coverage >= 0.9999).ToList();
+        Func<int, double> getPriorForYear;
+        if (fullYears.Count >= 2)
         {
             var (olsSlope, olsIntercept) = FitOls(
-                completed.Select(p => ((double)p.Year, Math.Max(0.0, p.AmountDollars))).ToList());
-            priorCurrentYear = Math.Max(0.0, olsIntercept + olsSlope * currentYear);
+                fullYears.Select(a => ((double)a.Year, a.Amount)).ToList());
+            getPriorForYear = year => Math.Max(0.0, olsIntercept + olsSlope * year);
+        }
+        else if (fullYears.Count == 1)
+        {
+            double singleVal = fullYears[0].Amount;
+            getPriorForYear = _ => singleVal;
         }
         else
         {
-            priorCurrentYear = Math.Max(0.0, completed[0].AmountDollars);
+            double totalAmt = activeYears.Sum(a => a.Amount);
+            double totalCov = activeYears.Sum(a => a.Coverage);
+            double pooled = totalCov > 1e-9 ? totalAmt / totalCov : 0.0;
+            getPriorForYear = _ => pooled;
         }
 
-        // Build weighted regression points
-        var regPoints = new List<(double X, double Y, double W)>(completed.Count + (hasCurrentYearInDataset ? 1 : 0));
-        foreach (var p in completed)
+        // Build weighted regression points with confidence shrinkage for partial years
+        var regPoints = new List<(double X, double Y, double W)>(activeYears.Count);
+        foreach (var a in activeYears)
         {
-            regPoints.Add((p.Year, Math.Max(0.0, p.AmountDollars), 1.0));
-        }
-
-        double ytd = 0.0;
-        if (hasCurrentYearInDataset)
-        {
-            ytd = Math.Max(0.0, currentPoint?.AmountDollars ?? 0.0);
-            // Confidence-shrunk full-year observation: avoids naive ytd / f extrapolation early in the year
-            double yReg = Math.Max(0.0, priorCurrentYear + f * (ytd - f * priorCurrentYear));
-            regPoints.Add((currentYear, yReg, f));
+            if (a.Coverage >= 0.9999)
+            {
+                regPoints.Add((a.Year, a.Amount, 1.0));
+            }
+            else
+            {
+                double prior = getPriorForYear(a.Year);
+                double yReg = Math.Max(0.0, prior + a.Coverage * (a.Amount - a.Coverage * prior));
+                regPoints.Add((a.Year, yReg, a.Coverage));
+            }
         }
 
         // Fit Weighted Least Squares (WLS)
@@ -133,7 +190,7 @@ public static class SpendingTrendCalculator
         // Estimates
         double trendCurrent = Math.Max(0.0, intercept + slope * currentYear);
         double currentYearEst = hasCurrentYearInDataset
-            ? Math.Max(0.0, ytd + (1.0 - f) * trendCurrent)
+            ? Math.Max(0.0, currentYtd + (1.0 - fCurr) * trendCurrent)
             : trendCurrent;
         double nextYearEst = Math.Max(0.0, intercept + slope * nextYear);
 
@@ -172,12 +229,11 @@ public static class SpendingTrendCalculator
             NextYearEstimateDollars: nextYearEst,
             FirstActiveYear: firstYear,
             LastDataYear: lastYear,
-            CurrentYearElapsedFraction: f);
+            CurrentYearElapsedFraction: fCurr);
     }
 
     private static (double Slope, double Intercept) FitOls(IReadOnlyList<(double X, double Y)> points)
     {
-        int n = points.Count;
         double meanX = points.Average(p => p.X);
         double meanY = points.Average(p => p.Y);
 
