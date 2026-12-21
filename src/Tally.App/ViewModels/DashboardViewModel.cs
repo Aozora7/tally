@@ -2,19 +2,97 @@ using System.Globalization;
 using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using LiveChartsCore;
+using LiveChartsCore.Defaults;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
+using LiveChartsCore.SkiaSharpView.Painting.Effects;
+using SkiaSharp;
 using Tally.App.Controls;
 using Tally.Core.Domain;
 using Tally.Core.Stores;
 
 namespace Tally.App.ViewModels;
 
+public sealed partial class DashboardTrendBannerViewModel : ObservableObject
+{
+    private static readonly IBrush RisingBrush = ChartHelpers.ParseBrush("#E05252");
+    private static readonly IBrush FallingBrush = ChartHelpers.ParseBrush("#2D8E50");
+    private static readonly IBrush FlatBrush = ChartHelpers.ParseBrush("#909296");
+    private static readonly IBrush DefaultSwatchBrush = ChartHelpers.ParseBrush("#E9ECEF");
+
+    [ObservableProperty] private bool _isVisible;
+    [ObservableProperty] private bool _hasTrend;
+    [ObservableProperty] private string _label = string.Empty;
+    [ObservableProperty] private IBrush _swatchBrush = DefaultSwatchBrush;
+    [ObservableProperty] private string _annualizedPctDisplay = string.Empty;
+    [ObservableProperty] private IBrush _annualizedPctBrush = FlatBrush;
+    [ObservableProperty] private string _currentYearLabel = string.Empty;
+    [ObservableProperty] private string _currentYearEstimateDisplay = string.Empty;
+    [ObservableProperty] private string _nextYearLabel = string.Empty;
+    [ObservableProperty] private string _nextYearEstimateDisplay = string.Empty;
+    [ObservableProperty] private string _statusMessage = string.Empty;
+
+    public void Clear()
+    {
+        IsVisible = false;
+        HasTrend = false;
+        Label = string.Empty;
+        SwatchBrush = DefaultSwatchBrush;
+        AnnualizedPctDisplay = string.Empty;
+        AnnualizedPctBrush = FlatBrush;
+        CurrentYearLabel = string.Empty;
+        CurrentYearEstimateDisplay = string.Empty;
+        NextYearLabel = string.Empty;
+        NextYearEstimateDisplay = string.Empty;
+        StatusMessage = string.Empty;
+    }
+
+    public void Apply(string label, IBrush swatchBrush, SpendingTrendResult result, string currency, bool privacy)
+    {
+        Label = label;
+        SwatchBrush = swatchBrush;
+        IsVisible = true;
+        HasTrend = result.HasTrend;
+
+        if (!result.HasTrend)
+        {
+            AnnualizedPctDisplay = string.Empty;
+            AnnualizedPctBrush = FlatBrush;
+            CurrentYearLabel = string.Empty;
+            CurrentYearEstimateDisplay = string.Empty;
+            NextYearLabel = string.Empty;
+            NextYearEstimateDisplay = string.Empty;
+            StatusMessage = result.InsufficientDataReason ?? "Insufficient data";
+            return;
+        }
+
+        AnnualizedPctDisplay = $"{CurrencyFormatter.FormatPercent(result.AnnualizedGrowthFraction, signed: true, decimals: 1)}/yr";
+        AnnualizedPctBrush = result.AnnualizedGrowthFraction > 0.0005
+            ? RisingBrush
+            : result.AnnualizedGrowthFraction < -0.0005
+                ? FallingBrush
+                : FlatBrush;
+        CurrentYearLabel = $"{result.CurrentYear} est:";
+        CurrentYearEstimateDisplay = CurrencyFormatter.FormatDollars(result.CurrentYearEstimateDollars, currency, noCents: true, privacyMode: privacy);
+        NextYearLabel = $"{result.NextYear} est:";
+        NextYearEstimateDisplay = CurrencyFormatter.FormatDollars(result.NextYearEstimateDollars, currency, noCents: true, privacyMode: privacy);
+        StatusMessage = string.Empty;
+    }
+}
+
 public sealed partial class DashboardViewModel : ViewModelBase
 {
+    private const string TotalTrendKey = "__TOTAL__";
+    private const string TrendLineHex = "#E9ECEF";
+    private const byte DimmedBarAlpha = 64;
+
     private readonly FinanceStore _finance;
     private readonly SettingsStore _settings;
+
+    private string? _monthlyTrendKey;
+    private string? _yearlyCategoryTrendKey;
 
     // KPI values
     [ObservableProperty] private string _totalIncomeDisplay = "$0.00";
@@ -29,6 +107,8 @@ public sealed partial class DashboardViewModel : ViewModelBase
     [ObservableProperty] private Axis[] _monthlyExpensesYAxes = [];
     [ObservableProperty] private RectangularSection[] _monthlyExpensesSections = [];
     [ObservableProperty] private Func<int, ChartTooltipData?>? _monthlyExpensesTooltipProvider;
+    [ObservableProperty] private Action<ChartPlotClickInfo>? _monthlyExpensesClickHandler;
+    public DashboardTrendBannerViewModel MonthlyTrend { get; } = new();
 
     // Chart 2: Spending by Category per Year
     [ObservableProperty] private ISeries[] _yearlyCategorySeries = [];
@@ -36,6 +116,8 @@ public sealed partial class DashboardViewModel : ViewModelBase
     [ObservableProperty] private Axis[] _yearlyCategoryYAxes = [];
     [ObservableProperty] private RectangularSection[] _yearlyCategorySections = [];
     [ObservableProperty] private Func<int, ChartTooltipData?>? _yearlyCategoryTooltipProvider;
+    [ObservableProperty] private Action<ChartPlotClickInfo>? _yearlyCategoryClickHandler;
+    public DashboardTrendBannerViewModel YearlyCategoryTrend { get; } = new();
 
     // Chart 3: Category Breakdown Donut
     [ObservableProperty] private ISeries[] _donutSeries = [];
@@ -47,12 +129,49 @@ public sealed partial class DashboardViewModel : ViewModelBase
         _finance = finance;
         _settings = settings;
 
+        MonthlyExpensesClickHandler = OnMonthlyChartClicked;
+        YearlyCategoryClickHandler = OnYearlyCategoryChartClicked;
+
         _finance.Changed += Refresh;
         _settings.Changed += Refresh;
         Refresh();
     }
 
     public override void OnNavigatedTo() => Refresh();
+
+    [RelayCommand]
+    private void ClearMonthlyTrend()
+    {
+        if (_monthlyTrendKey is null) return;
+        _monthlyTrendKey = null;
+        BuildDashboard();
+    }
+
+    [RelayCommand]
+    private void ClearYearlyCategoryTrend()
+    {
+        if (_yearlyCategoryTrendKey is null) return;
+        _yearlyCategoryTrendKey = null;
+        BuildDashboard();
+    }
+
+    private void OnMonthlyChartClicked(ChartPlotClickInfo info)
+    {
+        string key = info.SeriesName is "Fixed" or "Cyclical" or "Irregular"
+            ? info.SeriesName
+            : TotalTrendKey;
+        _monthlyTrendKey = string.Equals(_monthlyTrendKey, key, StringComparison.Ordinal) ? null : key;
+        BuildDashboard();
+    }
+
+    private void OnYearlyCategoryChartClicked(ChartPlotClickInfo info)
+    {
+        string key = !string.IsNullOrWhiteSpace(info.SeriesName)
+            ? info.SeriesName
+            : TotalTrendKey;
+        _yearlyCategoryTrendKey = string.Equals(_yearlyCategoryTrendKey, key, StringComparison.Ordinal) ? null : key;
+        BuildDashboard();
+    }
 
     private void Refresh()
     {
@@ -103,13 +222,20 @@ public sealed partial class DashboardViewModel : ViewModelBase
             if (s > maxStack) maxStack = s;
         }
 
-        MonthlyExpensesSeries =
-        [
+        var fixedBrush = ChartHelpers.ParseBrush("#B33030");
+        var cycBrush = ChartHelpers.ParseBrush("#1791E8");
+        var irrBrush = ChartHelpers.ParseBrush("#2D8E50");
+        var trendBrush = ChartHelpers.ParseBrush(TrendLineHex);
+
+        bool dimOthers = _monthlyTrendKey is not null && !string.Equals(_monthlyTrendKey, TotalTrendKey, StringComparison.Ordinal);
+
+        var seriesList = new List<ISeries>(4)
+        {
             new StackedColumnSeries<double>
             {
                 Name = "Fixed",
                 Values = fixedVals,
-                Fill = new SolidColorPaint(ChartHelpers.ParseSkColor("#B33030")),
+                Fill = new SolidColorPaint(ApplyAlpha("#B33030", dimOthers && _monthlyTrendKey != "Fixed" ? DimmedBarAlpha : (byte)255)),
                 Padding = 1.6,
                 MaxBarWidth = 8,
                 IsHoverable = false
@@ -118,7 +244,7 @@ public sealed partial class DashboardViewModel : ViewModelBase
             {
                 Name = "Cyclical",
                 Values = cyclicalVals,
-                Fill = new SolidColorPaint(ChartHelpers.ParseSkColor("#1791E8")),
+                Fill = new SolidColorPaint(ApplyAlpha("#1791E8", dimOthers && _monthlyTrendKey != "Cyclical" ? DimmedBarAlpha : (byte)255)),
                 Padding = 1.6,
                 MaxBarWidth = 8,
                 IsHoverable = false
@@ -127,12 +253,76 @@ public sealed partial class DashboardViewModel : ViewModelBase
             {
                 Name = "Irregular",
                 Values = irregularVals,
-                Fill = new SolidColorPaint(ChartHelpers.ParseSkColor("#2D8E50")),
+                Fill = new SolidColorPaint(ApplyAlpha("#2D8E50", dimOthers && _monthlyTrendKey != "Irregular" ? DimmedBarAlpha : (byte)255)),
                 Padding = 1.6,
                 MaxBarWidth = 8,
                 IsHoverable = false
             }
-        ];
+        };
+
+        SpendingTrendResult? activeTrend = null;
+        string activeTrendLabel = string.Empty;
+
+        if (_monthlyTrendKey is not null && monthly.Count > 0)
+        {
+            var currentYearStr = DateTime.Now.Year.ToString(CultureInfo.InvariantCulture);
+            bool hasCurrentYear = monthly.Any(m => m.YearMonth.StartsWith(currentYearStr, StringComparison.Ordinal));
+
+            var yearlySums = new Dictionary<int, double>();
+            foreach (var m in monthly)
+            {
+                if (!TryParseYearMonth(m.YearMonth, out int y, out _)) continue;
+                long cents = _monthlyTrendKey switch
+                {
+                    "Fixed" => -m.FixedCents,
+                    "Cyclical" => -m.CyclicalCents,
+                    "Irregular" => -m.IrregularCents,
+                    _ => -(m.FixedCents + m.CyclicalCents + m.IrregularCents)
+                };
+                yearlySums[y] = yearlySums.TryGetValue(y, out var prev) ? prev + cents / 100.0 : cents / 100.0;
+            }
+
+            var points = yearlySums
+                .OrderBy(kv => kv.Key)
+                .Select(kv => new YearlySpendingPoint(kv.Key, kv.Value))
+                .ToList();
+
+            var (label, swatch) = _monthlyTrendKey switch
+            {
+                "Fixed" => ("Fixed", fixedBrush),
+                "Cyclical" => ("Cyclical", cycBrush),
+                "Irregular" => ("Irregular", irrBrush),
+                _ => ("Total Expenses", trendBrush)
+            };
+
+            activeTrendLabel = label;
+            activeTrend = SpendingTrendCalculator.Compute(points, hasCurrentYear);
+            MonthlyTrend.Apply(label, swatch, activeTrend, currency, privacy);
+
+            if (activeTrend.HasTrend)
+            {
+                var trendPoints = new List<ObservablePoint>(monthly.Count);
+                for (int i = 0; i < monthly.Count; i++)
+                {
+                    if (!TryParseYearMonth(monthly[i].YearMonth, out int y, out int mo)) continue;
+                    if (y < activeTrend.FirstActiveYear) continue;
+                    double ty = activeTrend.EvaluateMonth(y, mo);
+                    if (ty > maxStack) maxStack = ty;
+                    trendPoints.Add(new ObservablePoint(i, ty));
+                }
+
+                if (trendPoints.Count > 0)
+                {
+                    seriesList.Add(CreateTrendLineSeries(trendPoints));
+                }
+            }
+        }
+        else
+        {
+            MonthlyTrend.Clear();
+        }
+
+        MonthlyExpensesSeries = seriesList.ToArray();
 
         var groups = ChartTickCalculator.ComputeYearGroups(yearMonths);
         MonthlyExpensesXAxes = ChartHelpers.BuildMonthlyDualXAxes(yearMonths, isLineChart: false);
@@ -144,22 +334,36 @@ public sealed partial class DashboardViewModel : ViewModelBase
             maxX: Math.Max(0.5, yearMonths.Count - 0.5),
             minY: minY).ToArray();
 
-        var fixedBrush = ChartHelpers.ParseBrush("#B33030");
-        var cycBrush = ChartHelpers.ParseBrush("#1791E8");
-        var irrBrush = ChartHelpers.ParseBrush("#2D8E50");
+        var capturedTrend = activeTrend;
+        var capturedLabel = activeTrendLabel;
 
         MonthlyExpensesTooltipProvider = idx =>
         {
             if (idx < 0 || idx >= monthly.Count) return null;
             double f = fixedVals[idx], c = cyclicalVals[idx], irr = irregularVals[idx];
             double total = f + c + irr;
+            var rows = new List<ChartTooltipRow>(4)
+            {
+                new ChartTooltipRow(fixedBrush, "Fixed", CurrencyFormatter.FormatDollars(f, currency, false, privacy)),
+                new ChartTooltipRow(cycBrush, "Cyclical", CurrencyFormatter.FormatDollars(c, currency, false, privacy)),
+                new ChartTooltipRow(irrBrush, "Irregular", CurrencyFormatter.FormatDollars(irr, currency, false, privacy))
+            };
+
+            if (capturedTrend is { HasTrend: true } &&
+                TryParseYearMonth(monthly[idx].YearMonth, out int y, out int mo) &&
+                y >= capturedTrend.FirstActiveYear)
+            {
+                double trendVal = capturedTrend.EvaluateMonth(y, mo);
+                rows.Add(new ChartTooltipRow(
+                    trendBrush,
+                    $"Trend ({capturedLabel})",
+                    CurrencyFormatter.FormatDollars(trendVal, currency, false, privacy),
+                    trendBrush));
+            }
+
             return new ChartTooltipData(
                 monthly[idx].YearMonth,
-                [
-                    new ChartTooltipRow(fixedBrush, "Fixed", CurrencyFormatter.FormatDollars(f, currency, false, privacy)),
-                    new ChartTooltipRow(cycBrush, "Cyclical", CurrencyFormatter.FormatDollars(c, currency, false, privacy)),
-                    new ChartTooltipRow(irrBrush, "Irregular", CurrencyFormatter.FormatDollars(irr, currency, false, privacy))
-                ],
+                rows,
                 "Total",
                 CurrencyFormatter.FormatDollars(total, currency, false, privacy));
         };
@@ -171,17 +375,26 @@ public sealed partial class DashboardViewModel : ViewModelBase
         string currency,
         bool privacy)
     {
-        var spending = TransactionAnalytics.ComputeYearlyCategorySpending(txns, cats)
-            .Take(8)
-            .ToList();
+        var allSpending = TransactionAnalytics.ComputeYearlyCategorySpending(txns, cats);
+        var spending = allSpending.Take(8).ToList();
 
-        var allYears = spending
+        if (_yearlyCategoryTrendKey is not null &&
+            !string.Equals(_yearlyCategoryTrendKey, TotalTrendKey, StringComparison.Ordinal) &&
+            !spending.Any(c => string.Equals(c.CategoryName, _yearlyCategoryTrendKey, StringComparison.Ordinal)))
+        {
+            _yearlyCategoryTrendKey = null;
+        }
+
+        var allYears = allSpending
             .SelectMany(c => c.YearlyBreakdown.Select(y => y.Year))
             .Distinct(StringComparer.Ordinal)
             .OrderBy(y => y, StringComparer.Ordinal)
             .ToList();
 
-        var seriesList = new List<ISeries>(spending.Count);
+        bool dimOthers = _yearlyCategoryTrendKey is not null &&
+                         !string.Equals(_yearlyCategoryTrendKey, TotalTrendKey, StringComparison.Ordinal);
+
+        var seriesList = new List<ISeries>(spending.Count + 1);
         var perCatValues = new List<(string Name, IBrush Brush, double[] Values)>(spending.Count);
         var yearTotals = new double[allYears.Count];
 
@@ -193,12 +406,13 @@ public sealed partial class DashboardViewModel : ViewModelBase
             var vals = allYears.Select(y => yearLookup.TryGetValue(y, out var v) ? v : 0.0).ToArray();
             for (int yIdx = 0; yIdx < vals.Length; yIdx++) yearTotals[yIdx] += vals[yIdx];
 
+            bool isSelected = !dimOthers || string.Equals(cat.CategoryName, _yearlyCategoryTrendKey, StringComparison.Ordinal);
             perCatValues.Add((cat.CategoryName, ChartHelpers.ParseBrush(hex), vals));
             seriesList.Add(new StackedColumnSeries<double>
             {
                 Name = cat.CategoryName,
                 Values = vals,
-                Fill = new SolidColorPaint(ChartHelpers.ParseSkColor(hex)),
+                Fill = new SolidColorPaint(ApplyAlpha(hex, isSelected ? (byte)255 : DimmedBarAlpha)),
                 Padding = 4,
                 MaxBarWidth = 64,
                 IsHoverable = false
@@ -206,16 +420,94 @@ public sealed partial class DashboardViewModel : ViewModelBase
         }
 
         double maxYearTotal = yearTotals.Length > 0 ? yearTotals.Max() : 1;
+        var trendBrush = ChartHelpers.ParseBrush(TrendLineHex);
+        SpendingTrendResult? activeTrend = null;
+        string activeTrendLabel = string.Empty;
+
+        if (_yearlyCategoryTrendKey is not null && allYears.Count > 0)
+        {
+            var currentYearStr = DateTime.Now.Year.ToString(CultureInfo.InvariantCulture);
+            bool hasCurrentYear = allSpending.Any(c => c.YearlyBreakdown.Any(y => y.Year == currentYearStr));
+
+            List<YearlySpendingPoint> trendInput;
+            string label;
+            IBrush swatch;
+
+            if (string.Equals(_yearlyCategoryTrendKey, TotalTrendKey, StringComparison.Ordinal))
+            {
+                var totalsByYear = new Dictionary<int, double>();
+                foreach (var c in allSpending)
+                {
+                    foreach (var yb in c.YearlyBreakdown)
+                    {
+                        if (!int.TryParse(yb.Year, CultureInfo.InvariantCulture, out int yr)) continue;
+                        totalsByYear[yr] = totalsByYear.TryGetValue(yr, out var prev)
+                            ? prev + yb.SpendingCents / 100.0
+                            : yb.SpendingCents / 100.0;
+                    }
+                }
+                trendInput = totalsByYear
+                    .OrderBy(kv => kv.Key)
+                    .Select(kv => new YearlySpendingPoint(kv.Key, kv.Value))
+                    .ToList();
+                label = "Total Expenses";
+                swatch = trendBrush;
+            }
+            else
+            {
+                int selectedIdx = spending.FindIndex(c => string.Equals(c.CategoryName, _yearlyCategoryTrendKey, StringComparison.Ordinal));
+                var selectedCat = spending[selectedIdx];
+                var catLookup = selectedCat.YearlyBreakdown.ToDictionary(y => y.Year, y => y.SpendingCents / 100.0, StringComparer.Ordinal);
+                trendInput = [];
+                foreach (var yStr in allYears)
+                {
+                    if (!int.TryParse(yStr, CultureInfo.InvariantCulture, out int yr)) continue;
+                    trendInput.Add(new YearlySpendingPoint(yr, catLookup.TryGetValue(yStr, out var v) ? v : 0.0));
+                }
+                label = selectedCat.CategoryName;
+                swatch = perCatValues[selectedIdx].Brush;
+            }
+
+            activeTrendLabel = label;
+            activeTrend = SpendingTrendCalculator.Compute(trendInput, hasCurrentYear);
+            YearlyCategoryTrend.Apply(label, swatch, activeTrend, currency, privacy);
+
+            if (activeTrend.HasTrend)
+            {
+                var trendPoints = new List<ObservablePoint>(allYears.Count);
+                for (int i = 0; i < allYears.Count; i++)
+                {
+                    if (!int.TryParse(allYears[i], CultureInfo.InvariantCulture, out int yr)) continue;
+                    if (yr < activeTrend.FirstActiveYear) continue;
+                    double ty = activeTrend.EvaluateYear(yr);
+                    if (ty > maxYearTotal) maxYearTotal = ty;
+                    trendPoints.Add(new ObservablePoint(i, ty));
+                }
+
+                if (trendPoints.Count > 0)
+                {
+                    seriesList.Add(CreateTrendLineSeries(trendPoints));
+                }
+            }
+        }
+        else
+        {
+            YearlyCategoryTrend.Clear();
+        }
+
         YearlyCategorySeries = seriesList.ToArray();
         YearlyCategoryXAxes = ChartHelpers.BuildCategoryXAxis(allYears, isLineChart: false);
         var (yAxes, minY) = ChartHelpers.BuildCurrencyYAxis(currency, privacy, maxYearTotal);
         YearlyCategoryYAxes = yAxes;
         YearlyCategorySections = ChartHelpers.BuildAxisSpineSections(minX: -0.5, minY: minY).ToArray();
 
+        var capturedTrend = activeTrend;
+        var capturedLabel = activeTrendLabel;
+
         YearlyCategoryTooltipProvider = idx =>
         {
             if (idx < 0 || idx >= allYears.Count) return null;
-            var rows = new List<ChartTooltipRow>(perCatValues.Count);
+            var rows = new List<ChartTooltipRow>(perCatValues.Count + 1);
             double total = 0;
             foreach (var item in perCatValues)
             {
@@ -223,6 +515,19 @@ public sealed partial class DashboardViewModel : ViewModelBase
                 total += v;
                 rows.Add(new ChartTooltipRow(item.Brush, item.Name, CurrencyFormatter.FormatDollars(v, currency, false, privacy)));
             }
+
+            if (capturedTrend is { HasTrend: true } &&
+                int.TryParse(allYears[idx], CultureInfo.InvariantCulture, out int yr) &&
+                yr >= capturedTrend.FirstActiveYear)
+            {
+                double trendVal = capturedTrend.EvaluateYear(yr);
+                rows.Add(new ChartTooltipRow(
+                    trendBrush,
+                    $"Trend ({capturedLabel})",
+                    CurrencyFormatter.FormatDollars(trendVal, currency, false, privacy),
+                    trendBrush));
+            }
+
             return new ChartTooltipData(
                 allYears[idx],
                 rows,
@@ -268,5 +573,36 @@ public sealed partial class DashboardViewModel : ViewModelBase
                 name,
                 [new ChartTooltipRow(info.Brush, pctText, amtText)]);
         };
+    }
+
+    private static LineSeries<ObservablePoint> CreateTrendLineSeries(IReadOnlyList<ObservablePoint> points) =>
+        new()
+        {
+            Name = "Trend",
+            Values = points,
+            Stroke = new SolidColorPaint(ChartHelpers.ParseSkColor(TrendLineHex), 2.5f)
+            {
+                PathEffect = new DashEffect([6, 4])
+            },
+            Fill = null,
+            GeometrySize = 0,
+            GeometryFill = null,
+            GeometryStroke = null,
+            LineSmoothness = 0,
+            IsHoverable = false,
+            ZIndex = 10
+        };
+
+    private static SKColor ApplyAlpha(string hex, byte alpha) =>
+        ChartHelpers.ParseSkColor(hex).WithAlpha(alpha);
+
+    private static bool TryParseYearMonth(string yearMonth, out int year, out int month)
+    {
+        year = 0;
+        month = 0;
+        return yearMonth.Length >= 7 &&
+               int.TryParse(yearMonth.AsSpan(0, 4), CultureInfo.InvariantCulture, out year) &&
+               int.TryParse(yearMonth.AsSpan(5, 2), CultureInfo.InvariantCulture, out month) &&
+               month is >= 1 and <= 12;
     }
 }

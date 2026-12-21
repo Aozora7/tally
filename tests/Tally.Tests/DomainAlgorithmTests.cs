@@ -405,6 +405,37 @@ public sealed class DomainAlgorithmTests
         var spending = TransactionAnalytics.ComputeYearlyCategorySpending(state.Transactions, state.Categories);
         Assert.NotEmpty(spending);
 
+        // Verify SpendingTrendCalculator executes cleanly on total & top category spending
+        var totalByYear = new Dictionary<int, double>();
+        foreach (var c in spending)
+        {
+            foreach (var yb in c.YearlyBreakdown)
+            {
+                if (int.TryParse(yb.Year, out int yr))
+                {
+                    totalByYear[yr] = totalByYear.TryGetValue(yr, out var prev)
+                        ? prev + yb.SpendingCents / 100.0
+                        : yb.SpendingCents / 100.0;
+                }
+            }
+        }
+        var backupAsOf = new DateOnly(2026, 12, 12);
+        var totalTrendPts = totalByYear.OrderBy(kv => kv.Key).Select(kv => new YearlySpendingPoint(kv.Key, kv.Value)).ToList();
+        var totalTrend = SpendingTrendCalculator.Compute(totalTrendPts, totalByYear.ContainsKey(backupAsOf.Year), backupAsOf);
+        Assert.True(double.IsFinite(totalTrend.AnnualizedGrowthFraction));
+        Assert.True(double.IsFinite(totalTrend.CurrentYearEstimateDollars));
+        Assert.True(double.IsFinite(totalTrend.NextYearEstimateDollars));
+
+        var topCat = spending[0];
+        var topCatPts = topCat.YearlyBreakdown
+            .Where(y => int.TryParse(y.Year, out _))
+            .Select(y => new YearlySpendingPoint(int.Parse(y.Year), y.SpendingCents / 100.0))
+            .ToList();
+        var topCatTrend = SpendingTrendCalculator.Compute(topCatPts, topCatPts.Any(p => p.Year == backupAsOf.Year), backupAsOf);
+        Assert.True(double.IsFinite(topCatTrend.AnnualizedGrowthFraction));
+        Assert.True(double.IsFinite(topCatTrend.CurrentYearEstimateDollars));
+        Assert.True(double.IsFinite(topCatTrend.NextYearEstimateDollars));
+
         var yearlyPivot = PivotTableCalculator.ComputeYearlyPivotTable(state.Transactions, state.Categories);
         var monthlyPivot = PivotTableCalculator.ComputeMonthlyPivotTable(state.Transactions, state.Categories);
         Assert.NotEmpty(yearlyPivot);
@@ -443,6 +474,185 @@ public sealed class DomainAlgorithmTests
                 Assert.Equal(1.0, solved.Targets.Values.Sum(), 4);
             }
         }
+    }
+
+    #endregion
+
+    #region SpendingTrendCalculator
+
+    [Fact]
+    public void SpendingTrend_SteadyLinearGrowth_MatchesExactTrendAndMonthSum()
+    {
+        var points = new List<YearlySpendingPoint>
+        {
+            new(2022, 10000),
+            new(2023, 11000),
+            new(2024, 12000),
+            new(2025, 13000)
+        };
+
+        var trend = SpendingTrendCalculator.Compute(points, hasCurrentYearInDataset: false, asOfDate: new DateOnly(2026, 6, 15));
+        Assert.True(trend.HasTrend);
+        Assert.Equal(2022, trend.FirstActiveYear);
+        Assert.Equal(2025, trend.LastDataYear);
+        Assert.Equal(2026, trend.CurrentYear);
+        Assert.Equal(2027, trend.NextYear);
+        Assert.Equal(1000.0, trend.SlopePerYear, 6);
+        Assert.Equal(14000.0, trend.CurrentYearEstimateDollars, 6);
+        Assert.Equal(15000.0, trend.NextYearEstimateDollars, 6);
+
+        double expectedCagr = Math.Pow(13000.0 / 10000.0, 1.0 / 3.0) - 1.0;
+        Assert.Equal(expectedCagr, trend.AnnualizedGrowthFraction, 6);
+
+        double monthSum = Enumerable.Range(1, 12).Sum(m => trend.EvaluateMonth(2024, m));
+        Assert.Equal(trend.EvaluateYear(2024), monthSum, 6);
+    }
+
+    [Fact]
+    public void SpendingTrend_LargeJanuaryPurchaseInFebruary_DoesNotOverExtrapolate()
+    {
+        var points = new List<YearlySpendingPoint>
+        {
+            new(2022, 4000),
+            new(2023, 4200),
+            new(2024, 4500),
+            new(2025, 4800),
+            new(2026, 2500) // Big Jan purchase measured mid-February
+        };
+
+        var trend = SpendingTrendCalculator.Compute(points, hasCurrentYearInDataset: true, asOfDate: new DateOnly(2026, 2, 15));
+        Assert.True(trend.HasTrend);
+        Assert.InRange(trend.CurrentYearEstimateDollars, 2500.0, 8000.0);
+        Assert.InRange(trend.NextYearEstimateDollars, 5000.0, 6000.0);
+        Assert.True(trend.AnnualizedGrowthFraction < 0.12);
+    }
+
+    [Fact]
+    public void SpendingTrend_MonotonicInfluenceThroughYear_ConvergesToOlsAtDec31()
+    {
+        var points = new List<YearlySpendingPoint>
+        {
+            new(2022, 10000),
+            new(2023, 10000),
+            new(2024, 10000),
+            new(2025, 10000),
+            new(2026, 12000) // Sustained +20% jump
+        };
+
+        var dates = new[]
+        {
+            new DateOnly(2026, 2, 15),
+            new DateOnly(2026, 6, 30),
+            new DateOnly(2026, 9, 30),
+            new DateOnly(2026, 12, 31)
+        };
+
+        var results = dates.Select(d =>
+            SpendingTrendCalculator.Compute(
+                points.Select(p => p.Year == 2026
+                    ? new YearlySpendingPoint(2026, 12000.0 * (d.DayOfYear / 365.0))
+                    : p).ToList(),
+                hasCurrentYearInDataset: true,
+                asOfDate: d)).ToList();
+
+        // Influence of +20% current year should increase monotonically
+        Assert.True(results[0].SlopePerYear < results[1].SlopePerYear);
+        Assert.True(results[1].SlopePerYear < results[2].SlopePerYear);
+        Assert.True(results[2].SlopePerYear < results[3].SlopePerYear);
+
+        // Dec 31 (f = 1.0) matches exact OLS over [2022:10k, 2023:10k, 2024:10k, 2025:10k, 2026:12k]
+        // meanX = 2024, meanY = 10400, sxx = 4+1+0+1+4 = 10, sxy = 2*1600 = 3200 => slope = 400
+        Assert.Equal(400.0, results[3].SlopePerYear, 6);
+        Assert.Equal(12000.0, results[3].CurrentYearEstimateDollars, 6);
+        Assert.Equal(11600.0, results[3].NextYearEstimateDollars, 6);
+    }
+
+    [Fact]
+    public void SpendingTrend_TwoYearDatasetWithEarlySpike_StaysReasonable()
+    {
+        var points = new List<YearlySpendingPoint>
+        {
+            new(2025, 10000),
+            new(2026, 5000) // Large Jan purchase measured in Feb
+        };
+
+        var trend = SpendingTrendCalculator.Compute(points, hasCurrentYearInDataset: true, asOfDate: new DateOnly(2026, 2, 15));
+        Assert.True(trend.HasTrend);
+        Assert.InRange(trend.CurrentYearEstimateDollars, 5000.0, 15000.0);
+        Assert.InRange(trend.NextYearEstimateDollars, 9000.0, 12000.0);
+        Assert.True(Math.Abs(trend.AnnualizedGrowthFraction) < 0.15);
+    }
+
+    [Fact]
+    public void SpendingTrend_LeadingZeroYearsTrimmed()
+    {
+        var points = new List<YearlySpendingPoint>
+        {
+            new(2021, 0),
+            new(2022, 0),
+            new(2023, 0),
+            new(2024, 5000),
+            new(2025, 5200)
+        };
+
+        var trend = SpendingTrendCalculator.Compute(points, hasCurrentYearInDataset: false, asOfDate: new DateOnly(2026, 5, 1));
+        Assert.True(trend.HasTrend);
+        Assert.Equal(2024, trend.FirstActiveYear);
+        Assert.Equal(0.04, trend.AnnualizedGrowthFraction, 6);
+        Assert.Equal(5400.0, trend.CurrentYearEstimateDollars, 6);
+        Assert.Equal(5600.0, trend.NextYearEstimateDollars, 6);
+    }
+
+    [Fact]
+    public void SpendingTrend_NoCurrentYearData_ProjectsFromCompletedYears()
+    {
+        var points = new List<YearlySpendingPoint>
+        {
+            new(2023, 2000),
+            new(2024, 2200),
+            new(2025, 2400)
+        };
+
+        var trend = SpendingTrendCalculator.Compute(points, hasCurrentYearInDataset: false, asOfDate: new DateOnly(2026, 3, 1));
+        Assert.True(trend.HasTrend);
+        Assert.Equal(2025, trend.LastDataYear);
+        Assert.Equal(2600.0, trend.CurrentYearEstimateDollars, 6);
+        Assert.Equal(2800.0, trend.NextYearEstimateDollars, 6);
+    }
+
+    [Fact]
+    public void SpendingTrend_InsufficientData_ReturnsHasTrendFalse()
+    {
+        var empty = SpendingTrendCalculator.Compute([], hasCurrentYearInDataset: false, asOfDate: new DateOnly(2026, 6, 1));
+        Assert.False(empty.HasTrend);
+        Assert.False(string.IsNullOrWhiteSpace(empty.InsufficientDataReason));
+
+        var singleCompleted = SpendingTrendCalculator.Compute([new(2025, 5000)], hasCurrentYearInDataset: false, asOfDate: new DateOnly(2026, 6, 1));
+        Assert.False(singleCompleted.HasTrend);
+        Assert.False(string.IsNullOrWhiteSpace(singleCompleted.InsufficientDataReason));
+
+        var onlyCurrent = SpendingTrendCalculator.Compute([new(2026, 2000)], hasCurrentYearInDataset: true, asOfDate: new DateOnly(2026, 6, 1));
+        Assert.False(onlyCurrent.HasTrend);
+        Assert.False(string.IsNullOrWhiteSpace(onlyCurrent.InsufficientDataReason));
+    }
+
+    [Fact]
+    public void SpendingTrend_DecliningToZero_ClampsNonNegativeAndBoundedGrowth()
+    {
+        var points = new List<YearlySpendingPoint>
+        {
+            new(2022, 10000),
+            new(2023, 6000),
+            new(2024, 2000),
+            new(2025, 0)
+        };
+
+        var trend = SpendingTrendCalculator.Compute(points, hasCurrentYearInDataset: false, asOfDate: new DateOnly(2026, 4, 1));
+        Assert.True(trend.HasTrend);
+        Assert.True(trend.CurrentYearEstimateDollars >= 0.0);
+        Assert.True(trend.NextYearEstimateDollars >= 0.0);
+        Assert.True(double.IsFinite(trend.AnnualizedGrowthFraction));
+        Assert.True(trend.AnnualizedGrowthFraction >= -1.0);
     }
 
     #endregion

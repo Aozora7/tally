@@ -38,6 +38,9 @@ public partial class CartesianChartCard : UserControl
     public static readonly StyledProperty<ChartHoverStyle> HoverStyleProperty =
         AvaloniaProperty.Register<CartesianChartCard, ChartHoverStyle>(nameof(HoverStyle), ChartHoverStyle.BarHighlight);
 
+    public static readonly StyledProperty<Action<ChartPlotClickInfo>?> PlotClickHandlerProperty =
+        AvaloniaProperty.Register<CartesianChartCard, Action<ChartPlotClickInfo>?>(nameof(PlotClickHandler));
+
     public static readonly DirectProperty<CartesianChartCard, bool> HasLegendProperty =
         AvaloniaProperty.RegisterDirect<CartesianChartCard, bool>(nameof(HasLegend), o => o.HasLegend);
 
@@ -96,6 +99,12 @@ public partial class CartesianChartCard : UserControl
         set => SetValue(HoverStyleProperty, value);
     }
 
+    public Action<ChartPlotClickInfo>? PlotClickHandler
+    {
+        get => GetValue(PlotClickHandlerProperty);
+        set => SetValue(PlotClickHandlerProperty, value);
+    }
+
     private static readonly IBrush CrosshairBrush = new SolidColorBrush(Color.Parse("#D0D2D6"));
     private readonly ChartTooltipViewModel _tooltipVm = new();
     private readonly ObservableCollection<RectangularSection> _combinedSections = [];
@@ -112,6 +121,13 @@ public partial class CartesianChartCard : UserControl
         SectionsProperty.Changed.AddClassHandler<CartesianChartCard>((card, _) =>
         {
             card.RebuildCombinedSections();
+        });
+
+        PlotClickHandlerProperty.Changed.AddClassHandler<CartesianChartCard>((card, _) =>
+        {
+            card.Chart.Cursor = card.PlotClickHandler is not null
+                ? new Cursor(StandardCursorType.Hand)
+                : null;
         });
     }
 
@@ -132,6 +148,7 @@ public partial class CartesianChartCard : UserControl
         TooltipBorder.DataContext = _tooltipVm;
         Chart.PointerMoved += OnChartPointerMoved;
         Chart.PointerExited += OnChartPointerExited;
+        Chart.PointerPressed += OnChartPointerPressed;
     }
 
     private void RebuildCombinedSections()
@@ -299,6 +316,74 @@ public partial class CartesianChartCard : UserControl
     {
         HideTooltip();
     }
+
+    private void OnChartPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        var handler = PlotClickHandler;
+        if (handler is null) return;
+        if (!e.GetCurrentPoint(Chart).Properties.IsLeftButtonPressed) return;
+
+        var core = Chart.CoreChart;
+        if (core is null) return;
+
+        var pos = e.GetPosition(Chart);
+        var marginLoc = core.DrawMarginLocation;
+        var marginSize = core.DrawMarginSize;
+        if (pos.X < marginLoc.X || pos.X > marginLoc.X + marginSize.Width ||
+            pos.Y < marginLoc.Y || pos.Y > marginLoc.Y + marginSize.Height)
+        {
+            return;
+        }
+
+        var dataPt = Chart.ScalePixelsToData(new LvcPointD(pos.X, pos.Y));
+        int index = (int)Math.Round(dataPt.X);
+
+        string? clickedSeriesName = null;
+        var barSeries = Series?.OfType<StackedColumnSeries<double>>().ToList();
+        if (barSeries is { Count: > 0 })
+        {
+            int dataCount = GetSeriesValueCount(barSeries[0]);
+            if (index >= 0 && index < dataCount)
+            {
+                double barCenterX = Chart.ScaleDataToPixels(new LvcPointD(index, 0)).X;
+                double slotWidthPx = dataCount >= 2
+                    ? Math.Abs(Chart.ScaleDataToPixels(new LvcPointD(1, 0)).X - Chart.ScaleDataToPixels(new LvcPointD(0, 0)).X)
+                    : marginSize.Width;
+                var first = barSeries[0];
+                double drawnBarW = Math.Min(first.MaxBarWidth, Math.Max(2.0, slotWidthPx - 2.0 * first.Padding));
+                double hitHalfW = Math.Min(slotWidthPx / 2.0, Math.Max(drawnBarW / 2.0, 4.0));
+
+                if (Math.Abs(pos.X - barCenterX) <= hitHalfW && dataPt.Y >= 0)
+                {
+                    double cumY = 0;
+                    foreach (var s in barSeries)
+                    {
+                        double v = GetSeriesValueAt(s, index);
+                        if (v > 0)
+                        {
+                            if (dataPt.Y >= cumY && dataPt.Y <= cumY + v)
+                            {
+                                clickedSeriesName = s.Name;
+                                break;
+                            }
+                            cumY += v;
+                        }
+                    }
+                }
+            }
+        }
+
+        handler(new ChartPlotClickInfo(index, clickedSeriesName));
+    }
+
+    private static int GetSeriesValueCount(StackedColumnSeries<double> series) => series.Values?.Count ?? 0;
+
+    private static double GetSeriesValueAt(StackedColumnSeries<double> series, int index) => series.Values switch
+    {
+        IReadOnlyList<double> rol => index >= 0 && index < rol.Count ? rol[index] : 0.0,
+        IList<double> list => index >= 0 && index < list.Count ? list[index] : 0.0,
+        _ => series.Values?.ElementAtOrDefault(index) ?? 0.0
+    };
 
     private void HideTooltip()
     {

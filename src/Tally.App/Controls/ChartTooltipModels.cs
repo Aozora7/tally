@@ -11,6 +11,8 @@ public enum ChartHoverStyle
     LineCrosshair
 }
 
+public sealed record ChartPlotClickInfo(int Index, string? SeriesName);
+
 public sealed record ChartHoverMarker(double YValue, IBrush ColorBrush);
 
 public sealed record ChartTooltipRow(

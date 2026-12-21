@@ -60,20 +60,131 @@
 
       <!-- Chart 1: Monthly Expenses by Type -->
       <StackPanel Spacing="10">
-        <TextBlock Text="Monthly Expenses by Type" Classes="section-title" />
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+          <TextBlock Grid.Column="0" Text="Monthly Expenses by Type" Classes="section-title" VerticalAlignment="Center" />
+
+          <TextBlock Grid.Column="1"
+                     Text="Click a segment or empty area for trend"
+                     Foreground="{StaticResource TextDimmedBrush}"
+                     FontSize="11.5"
+                     HorizontalAlignment="Right"
+                     VerticalAlignment="Center"
+                     IsVisible="{Binding !MonthlyTrend.IsVisible}" />
+
+          <Border Grid.Column="1"
+                  Background="{StaticResource SurfaceBgBrush}"
+                  BorderBrush="{StaticResource BorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="6"
+                  Padding="10,4"
+                  HorizontalAlignment="Right"
+                  VerticalAlignment="Center"
+                  IsVisible="{Binding MonthlyTrend.IsVisible}">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <Ellipse Width="8" Height="8" Fill="{Binding MonthlyTrend.SwatchBrush}" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding MonthlyTrend.Label}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsVisible="{Binding MonthlyTrend.HasTrend}">
+                <TextBlock Text="{Binding MonthlyTrend.AnnualizedPctDisplay}" Classes="mono" FontSize="12.5" FontWeight="SemiBold" Foreground="{Binding MonthlyTrend.AnnualizedPctBrush}" VerticalAlignment="Center" />
+                <Border Width="1" Height="13" Background="{StaticResource BorderBrush}" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding MonthlyTrend.CurrentYearLabel}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding MonthlyTrend.CurrentYearEstimateDisplay}" Classes="mono" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+                <Border Width="1" Height="13" Background="{StaticResource BorderBrush}" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding MonthlyTrend.NextYearLabel}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding MonthlyTrend.NextYearEstimateDisplay}" Classes="mono" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+              </StackPanel>
+
+              <TextBlock Text="{Binding MonthlyTrend.StatusMessage}"
+                         FontSize="12"
+                         Foreground="{StaticResource TextMutedBrush}"
+                         VerticalAlignment="Center"
+                         IsVisible="{Binding !MonthlyTrend.HasTrend}" />
+
+              <Button Classes="icon-btn"
+                      Command="{Binding ClearMonthlyTrendCommand}"
+                      ToolTip.Tip="Clear trend"
+                      Padding="3"
+                      VerticalAlignment="Center">
+                <Path Data="{StaticResource IconX}" Classes="icon-stroke" Width="12" Height="12" />
+              </Button>
+            </StackPanel>
+          </Border>
+        </Grid>
+
         <controls:CartesianChartCard Series="{Binding MonthlyExpensesSeries}"
                                      XAxes="{Binding MonthlyExpensesXAxes}"
                                      YAxes="{Binding MonthlyExpensesYAxes}"
                                      Sections="{Binding MonthlyExpensesSections}"
                                      HoverStyle="BarHighlight"
                                      TooltipProvider="{Binding MonthlyExpensesTooltipProvider}"
+                                     PlotClickHandler="{Binding MonthlyExpensesClickHandler}"
                                      ChartHeight="265" />
       </StackPanel>
 
       <!-- Bottom Row: Wider Spending by Category per Year (2/3) + Category Breakdown (1/3), same height -->
       <Grid ColumnDefinitions="2*,16,*" RowDefinitions="Auto,310" RowSpacing="10">
-        <TextBlock Grid.Row="0" Grid.Column="0" Text="Spending by Category per Year" Classes="section-title" />
-        <TextBlock Grid.Row="0" Grid.Column="2" Text="Category Breakdown" Classes="section-title" />
+        <StackPanel Grid.Row="0" Grid.Column="0" Spacing="6" VerticalAlignment="Bottom">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <TextBlock Grid.Column="0" Text="Spending by Category per Year" Classes="section-title" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1"
+                       Text="Click a segment or empty area for trend"
+                       Foreground="{StaticResource TextDimmedBrush}"
+                       FontSize="11.5"
+                       HorizontalAlignment="Right"
+                       VerticalAlignment="Center"
+                       IsVisible="{Binding !YearlyCategoryTrend.IsVisible}" />
+          </Grid>
+
+          <Border Background="{StaticResource SurfaceBgBrush}"
+                  BorderBrush="{StaticResource BorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="6"
+                  Padding="10,4"
+                  HorizontalAlignment="Left"
+                  IsVisible="{Binding YearlyCategoryTrend.IsVisible}">
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,1,8,1" VerticalAlignment="Center">
+                <Ellipse Width="8" Height="8" Fill="{Binding YearlyCategoryTrend.SwatchBrush}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding YearlyCategoryTrend.Label}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+              </StackPanel>
+
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,1,6,1" VerticalAlignment="Center" IsVisible="{Binding YearlyCategoryTrend.HasTrend}">
+                <TextBlock Text="{Binding YearlyCategoryTrend.AnnualizedPctDisplay}" Classes="mono" FontSize="12.5" FontWeight="SemiBold" Foreground="{Binding YearlyCategoryTrend.AnnualizedPctBrush}" VerticalAlignment="Center" />
+                <Border Width="1" Height="13" Background="{StaticResource BorderBrush}" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding YearlyCategoryTrend.CurrentYearLabel}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding YearlyCategoryTrend.CurrentYearEstimateDisplay}" Classes="mono" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+                <Border Width="1" Height="13" Background="{StaticResource BorderBrush}" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding YearlyCategoryTrend.NextYearLabel}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding YearlyCategoryTrend.NextYearEstimateDisplay}" Classes="mono" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+              </StackPanel>
+
+              <TextBlock Text="{Binding YearlyCategoryTrend.StatusMessage}"
+                         FontSize="12"
+                         Foreground="{StaticResource TextMutedBrush}"
+                         Margin="0,1,6,1"
+                         VerticalAlignment="Center"
+                         IsVisible="{Binding !YearlyCategoryTrend.HasTrend}" />
+
+              <Button Classes="icon-btn"
+                      Command="{Binding ClearYearlyCategoryTrendCommand}"
+                      ToolTip.Tip="Clear trend"
+                      Padding="3"
+                      VerticalAlignment="Center">
+                <Path Data="{StaticResource IconX}" Classes="icon-stroke" Width="12" Height="12" />
+              </Button>
+            </WrapPanel>
+          </Border>
+        </StackPanel>
+
+        <TextBlock Grid.Row="0" Grid.Column="2" Text="Category Breakdown" Classes="section-title" VerticalAlignment="Bottom" />
 
         <controls:CartesianChartCard Grid.Row="1" Grid.Column="0"
                                      Series="{Binding YearlyCategorySeries}"
@@ -82,6 +193,7 @@
                                      Sections="{Binding YearlyCategorySections}"
                                      HoverStyle="BarHighlight"
                                      TooltipProvider="{Binding YearlyCategoryTooltipProvider}"
+                                     PlotClickHandler="{Binding YearlyCategoryClickHandler}"
                                      VerticalAlignment="Stretch" />
 
         <controls:PieChartCard Grid.Row="1" Grid.Column="2"
