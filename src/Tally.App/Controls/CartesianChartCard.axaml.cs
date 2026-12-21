@@ -166,6 +166,11 @@ public partial class CartesianChartCard : UserControl
 
     private void OnChartPointerMoved(object? sender, PointerEventArgs e)
     {
+        UpdateHoverAndTooltip(e.GetPosition(Chart), e.GetPosition(ChartHost));
+    }
+
+    private void UpdateHoverAndTooltip(Point chartPos, Point hostPos)
+    {
         var provider = TooltipProvider;
         if (provider is null)
         {
@@ -173,7 +178,6 @@ public partial class CartesianChartCard : UserControl
             return;
         }
 
-        var pos = e.GetPosition(Chart);
         var core = Chart.CoreChart;
         if (core is null)
         {
@@ -183,14 +187,14 @@ public partial class CartesianChartCard : UserControl
 
         var marginLoc = core.DrawMarginLocation;
         var marginSize = core.DrawMarginSize;
-        if (pos.X < marginLoc.X || pos.X > marginLoc.X + marginSize.Width ||
-            pos.Y < marginLoc.Y || pos.Y > marginLoc.Y + marginSize.Height)
+        if (chartPos.X < marginLoc.X || chartPos.X > marginLoc.X + marginSize.Width ||
+            chartPos.Y < marginLoc.Y || chartPos.Y > marginLoc.Y + marginSize.Height)
         {
             HideTooltip();
             return;
         }
 
-        var dataPt = Chart.ScalePixelsToData(new LvcPointD(pos.X, pos.Y));
+        var dataPt = Chart.ScalePixelsToData(new LvcPointD(chartPos.X, chartPos.Y));
         int hoveredIndex = (int)Math.Round(dataPt.X);
 
         var data = provider(hoveredIndex);
@@ -201,7 +205,7 @@ public partial class CartesianChartCard : UserControl
         }
 
         ApplyHoverVisuals(hoveredIndex, data, marginLoc, marginSize);
-        ShowAndPositionTooltip(data, e.GetPosition(ChartHost));
+        ShowAndPositionTooltip(data, hostPos);
     }
 
     public void ShowHoverAtIndex(int hoveredIndex)
@@ -374,6 +378,7 @@ public partial class CartesianChartCard : UserControl
         }
 
         handler(new ChartPlotClickInfo(index, clickedSeriesName));
+        UpdateHoverAndTooltip(pos, e.GetPosition(ChartHost));
     }
 
     private static int GetSeriesValueCount(StackedColumnSeries<double> series) => series.Values?.Count ?? 0;

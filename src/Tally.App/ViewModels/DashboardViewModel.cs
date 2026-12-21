@@ -2,7 +2,6 @@ using System.Globalization;
 using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using LiveChartsCore;
 using LiveChartsCore.Defaults;
 using LiveChartsCore.SkiaSharpView;
@@ -15,78 +14,15 @@ using Tally.Core.Stores;
 
 namespace Tally.App.ViewModels;
 
-public sealed partial class DashboardTrendBannerViewModel : ObservableObject
-{
-    private static readonly IBrush RisingBrush = ChartHelpers.ParseBrush("#E05252");
-    private static readonly IBrush FallingBrush = ChartHelpers.ParseBrush("#2D8E50");
-    private static readonly IBrush FlatBrush = ChartHelpers.ParseBrush("#909296");
-    private static readonly IBrush DefaultSwatchBrush = ChartHelpers.ParseBrush("#E9ECEF");
-
-    [ObservableProperty] private bool _isVisible;
-    [ObservableProperty] private bool _hasTrend;
-    [ObservableProperty] private string _label = string.Empty;
-    [ObservableProperty] private IBrush _swatchBrush = DefaultSwatchBrush;
-    [ObservableProperty] private string _annualizedPctDisplay = string.Empty;
-    [ObservableProperty] private IBrush _annualizedPctBrush = FlatBrush;
-    [ObservableProperty] private string _currentYearLabel = string.Empty;
-    [ObservableProperty] private string _currentYearEstimateDisplay = string.Empty;
-    [ObservableProperty] private string _nextYearLabel = string.Empty;
-    [ObservableProperty] private string _nextYearEstimateDisplay = string.Empty;
-    [ObservableProperty] private string _statusMessage = string.Empty;
-
-    public void Clear()
-    {
-        IsVisible = false;
-        HasTrend = false;
-        Label = string.Empty;
-        SwatchBrush = DefaultSwatchBrush;
-        AnnualizedPctDisplay = string.Empty;
-        AnnualizedPctBrush = FlatBrush;
-        CurrentYearLabel = string.Empty;
-        CurrentYearEstimateDisplay = string.Empty;
-        NextYearLabel = string.Empty;
-        NextYearEstimateDisplay = string.Empty;
-        StatusMessage = string.Empty;
-    }
-
-    public void Apply(string label, IBrush swatchBrush, SpendingTrendResult result, string currency, bool privacy)
-    {
-        Label = label;
-        SwatchBrush = swatchBrush;
-        IsVisible = true;
-        HasTrend = result.HasTrend;
-
-        if (!result.HasTrend)
-        {
-            AnnualizedPctDisplay = string.Empty;
-            AnnualizedPctBrush = FlatBrush;
-            CurrentYearLabel = string.Empty;
-            CurrentYearEstimateDisplay = string.Empty;
-            NextYearLabel = string.Empty;
-            NextYearEstimateDisplay = string.Empty;
-            StatusMessage = result.InsufficientDataReason ?? "Insufficient data";
-            return;
-        }
-
-        AnnualizedPctDisplay = $"{CurrencyFormatter.FormatPercent(result.AnnualizedGrowthFraction, signed: true, decimals: 1)}/yr";
-        AnnualizedPctBrush = result.AnnualizedGrowthFraction > 0.0005
-            ? RisingBrush
-            : result.AnnualizedGrowthFraction < -0.0005
-                ? FallingBrush
-                : FlatBrush;
-        CurrentYearLabel = $"{result.CurrentYear} est:";
-        CurrentYearEstimateDisplay = CurrencyFormatter.FormatDollars(result.CurrentYearEstimateDollars, currency, noCents: true, privacyMode: privacy);
-        NextYearLabel = $"{result.NextYear} est:";
-        NextYearEstimateDisplay = CurrencyFormatter.FormatDollars(result.NextYearEstimateDollars, currency, noCents: true, privacyMode: privacy);
-        StatusMessage = string.Empty;
-    }
-}
-
 public sealed partial class DashboardViewModel : ViewModelBase
 {
     private const string TotalTrendKey = "__TOTAL__";
     private const string TrendLineHex = "#E9ECEF";
     private const byte DimmedBarAlpha = 64;
+
+    private static readonly IBrush RisingBrush = ChartHelpers.ParseBrush("#E05252");
+    private static readonly IBrush FallingBrush = ChartHelpers.ParseBrush("#2D8E50");
+    private static readonly IBrush FlatBrush = ChartHelpers.ParseBrush("#909296");
 
     private readonly FinanceStore _finance;
     private readonly SettingsStore _settings;
@@ -108,7 +44,6 @@ public sealed partial class DashboardViewModel : ViewModelBase
     [ObservableProperty] private RectangularSection[] _monthlyExpensesSections = [];
     [ObservableProperty] private Func<int, ChartTooltipData?>? _monthlyExpensesTooltipProvider;
     [ObservableProperty] private Action<ChartPlotClickInfo>? _monthlyExpensesClickHandler;
-    public DashboardTrendBannerViewModel MonthlyTrend { get; } = new();
 
     // Chart 2: Spending by Category per Year
     [ObservableProperty] private ISeries[] _yearlyCategorySeries = [];
@@ -117,7 +52,6 @@ public sealed partial class DashboardViewModel : ViewModelBase
     [ObservableProperty] private RectangularSection[] _yearlyCategorySections = [];
     [ObservableProperty] private Func<int, ChartTooltipData?>? _yearlyCategoryTooltipProvider;
     [ObservableProperty] private Action<ChartPlotClickInfo>? _yearlyCategoryClickHandler;
-    public DashboardTrendBannerViewModel YearlyCategoryTrend { get; } = new();
 
     // Chart 3: Category Breakdown Donut
     [ObservableProperty] private ISeries[] _donutSeries = [];
@@ -138,22 +72,6 @@ public sealed partial class DashboardViewModel : ViewModelBase
     }
 
     public override void OnNavigatedTo() => Refresh();
-
-    [RelayCommand]
-    private void ClearMonthlyTrend()
-    {
-        if (_monthlyTrendKey is null) return;
-        _monthlyTrendKey = null;
-        BuildDashboard();
-    }
-
-    [RelayCommand]
-    private void ClearYearlyCategoryTrend()
-    {
-        if (_yearlyCategoryTrendKey is null) return;
-        _yearlyCategoryTrendKey = null;
-        BuildDashboard();
-    }
 
     private void OnMonthlyChartClicked(ChartPlotClickInfo info)
     {
@@ -262,10 +180,12 @@ public sealed partial class DashboardViewModel : ViewModelBase
 
         SpendingTrendResult? activeTrend = null;
         string activeTrendLabel = string.Empty;
+        IBrush activeTrendSwatch = trendBrush;
 
         if (_monthlyTrendKey is not null && monthly.Count > 0)
         {
             var currentYearStr = DateTime.Now.Year.ToString(CultureInfo.InvariantCulture);
+            var currentYm = DateTime.Now.ToString("yyyy-MM", CultureInfo.InvariantCulture);
             bool hasCurrentYear = monthly.Any(m => m.YearMonth.StartsWith(currentYearStr, StringComparison.Ordinal));
 
             var yearlySums = new Dictionary<int, double>();
@@ -296,17 +216,47 @@ public sealed partial class DashboardViewModel : ViewModelBase
             };
 
             activeTrendLabel = label;
+            activeTrendSwatch = swatch;
             activeTrend = SpendingTrendCalculator.Compute(points, hasCurrentYear);
-            MonthlyTrend.Apply(label, swatch, activeTrend, currency, privacy);
 
             if (activeTrend.HasTrend)
             {
+                double baselineOffset = 0.0;
+                if (_monthlyTrendKey is "Cyclical" or "Irregular")
+                {
+                    var activeIndices = new List<int>(monthly.Count);
+                    var completedActiveIndices = new List<int>(monthly.Count);
+                    for (int i = 0; i < monthly.Count; i++)
+                    {
+                        if (!TryParseYearMonth(monthly[i].YearMonth, out int y, out _)) continue;
+                        if (y < activeTrend.FirstActiveYear) continue;
+                        activeIndices.Add(i);
+                        if (!string.Equals(monthly[i].YearMonth, currentYm, StringComparison.Ordinal))
+                        {
+                            completedActiveIndices.Add(i);
+                        }
+                    }
+
+                    var baseIndices = completedActiveIndices.Count > 0 ? completedActiveIndices : activeIndices;
+                    if (baseIndices.Count > 0)
+                    {
+                        double baseSum = 0.0;
+                        foreach (int idx in baseIndices)
+                        {
+                            baseSum += _monthlyTrendKey == "Cyclical"
+                                ? fixedVals[idx]
+                                : fixedVals[idx] + cyclicalVals[idx];
+                        }
+                        baselineOffset = baseSum / baseIndices.Count;
+                    }
+                }
+
                 var trendPoints = new List<ObservablePoint>(monthly.Count);
                 for (int i = 0; i < monthly.Count; i++)
                 {
                     if (!TryParseYearMonth(monthly[i].YearMonth, out int y, out int mo)) continue;
                     if (y < activeTrend.FirstActiveYear) continue;
-                    double ty = activeTrend.EvaluateMonth(y, mo);
+                    double ty = baselineOffset + activeTrend.EvaluateMonth(y, mo);
                     if (ty > maxStack) maxStack = ty;
                     trendPoints.Add(new ObservablePoint(i, ty));
                 }
@@ -316,10 +266,6 @@ public sealed partial class DashboardViewModel : ViewModelBase
                     seriesList.Add(CreateTrendLineSeries(trendPoints));
                 }
             }
-        }
-        else
-        {
-            MonthlyTrend.Clear();
         }
 
         MonthlyExpensesSeries = seriesList.ToArray();
@@ -336,34 +282,25 @@ public sealed partial class DashboardViewModel : ViewModelBase
 
         var capturedTrend = activeTrend;
         var capturedLabel = activeTrendLabel;
+        var capturedSwatch = activeTrendSwatch;
 
         MonthlyExpensesTooltipProvider = idx =>
         {
             if (idx < 0 || idx >= monthly.Count) return null;
-            double f = fixedVals[idx], c = cyclicalVals[idx], irr = irregularVals[idx];
-            double total = f + c + irr;
-            var rows = new List<ChartTooltipRow>(4)
+            if (capturedTrend is not null)
             {
-                new ChartTooltipRow(fixedBrush, "Fixed", CurrencyFormatter.FormatDollars(f, currency, false, privacy)),
-                new ChartTooltipRow(cycBrush, "Cyclical", CurrencyFormatter.FormatDollars(c, currency, false, privacy)),
-                new ChartTooltipRow(irrBrush, "Irregular", CurrencyFormatter.FormatDollars(irr, currency, false, privacy))
-            };
-
-            if (capturedTrend is { HasTrend: true } &&
-                TryParseYearMonth(monthly[idx].YearMonth, out int y, out int mo) &&
-                y >= capturedTrend.FirstActiveYear)
-            {
-                double trendVal = capturedTrend.EvaluateMonth(y, mo);
-                rows.Add(new ChartTooltipRow(
-                    trendBrush,
-                    $"Trend ({capturedLabel})",
-                    CurrencyFormatter.FormatDollars(trendVal, currency, false, privacy),
-                    trendBrush));
+                return BuildTrendTooltip(capturedLabel, capturedSwatch, capturedTrend, currency, privacy);
             }
 
+            double f = fixedVals[idx], c = cyclicalVals[idx], irr = irregularVals[idx];
+            double total = f + c + irr;
             return new ChartTooltipData(
                 monthly[idx].YearMonth,
-                rows,
+                [
+                    new ChartTooltipRow(fixedBrush, "Fixed", CurrencyFormatter.FormatDollars(f, currency, false, privacy)),
+                    new ChartTooltipRow(cycBrush, "Cyclical", CurrencyFormatter.FormatDollars(c, currency, false, privacy)),
+                    new ChartTooltipRow(irrBrush, "Irregular", CurrencyFormatter.FormatDollars(irr, currency, false, privacy))
+                ],
                 "Total",
                 CurrencyFormatter.FormatDollars(total, currency, false, privacy));
         };
@@ -423,15 +360,18 @@ public sealed partial class DashboardViewModel : ViewModelBase
         var trendBrush = ChartHelpers.ParseBrush(TrendLineHex);
         SpendingTrendResult? activeTrend = null;
         string activeTrendLabel = string.Empty;
+        IBrush activeTrendSwatch = trendBrush;
 
         if (_yearlyCategoryTrendKey is not null && allYears.Count > 0)
         {
-            var currentYearStr = DateTime.Now.Year.ToString(CultureInfo.InvariantCulture);
+            int currentYear = DateTime.Now.Year;
+            var currentYearStr = currentYear.ToString(CultureInfo.InvariantCulture);
             bool hasCurrentYear = allSpending.Any(c => c.YearlyBreakdown.Any(y => y.Year == currentYearStr));
 
             List<YearlySpendingPoint> trendInput;
             string label;
             IBrush swatch;
+            int selectedIdx = -1;
 
             if (string.Equals(_yearlyCategoryTrendKey, TotalTrendKey, StringComparison.Ordinal))
             {
@@ -455,7 +395,7 @@ public sealed partial class DashboardViewModel : ViewModelBase
             }
             else
             {
-                int selectedIdx = spending.FindIndex(c => string.Equals(c.CategoryName, _yearlyCategoryTrendKey, StringComparison.Ordinal));
+                selectedIdx = spending.FindIndex(c => string.Equals(c.CategoryName, _yearlyCategoryTrendKey, StringComparison.Ordinal));
                 var selectedCat = spending[selectedIdx];
                 var catLookup = selectedCat.YearlyBreakdown.ToDictionary(y => y.Year, y => y.SpendingCents / 100.0, StringComparer.Ordinal);
                 trendInput = [];
@@ -469,17 +409,48 @@ public sealed partial class DashboardViewModel : ViewModelBase
             }
 
             activeTrendLabel = label;
+            activeTrendSwatch = swatch;
             activeTrend = SpendingTrendCalculator.Compute(trendInput, hasCurrentYear);
-            YearlyCategoryTrend.Apply(label, swatch, activeTrend, currency, privacy);
 
             if (activeTrend.HasTrend)
             {
+                double baselineOffset = 0.0;
+                if (!string.Equals(_yearlyCategoryTrendKey, TotalTrendKey, StringComparison.Ordinal) && selectedIdx > 0)
+                {
+                    var activeIndices = new List<int>(allYears.Count);
+                    var completedActiveIndices = new List<int>(allYears.Count);
+                    for (int i = 0; i < allYears.Count; i++)
+                    {
+                        if (!int.TryParse(allYears[i], CultureInfo.InvariantCulture, out int yr)) continue;
+                        if (yr < activeTrend.FirstActiveYear) continue;
+                        activeIndices.Add(i);
+                        if (yr < currentYear)
+                        {
+                            completedActiveIndices.Add(i);
+                        }
+                    }
+
+                    var baseIndices = completedActiveIndices.Count > 0 ? completedActiveIndices : activeIndices;
+                    if (baseIndices.Count > 0)
+                    {
+                        double baseSum = 0.0;
+                        foreach (int idx in baseIndices)
+                        {
+                            for (int j = 0; j < selectedIdx; j++)
+                            {
+                                baseSum += perCatValues[j].Values[idx];
+                            }
+                        }
+                        baselineOffset = baseSum / baseIndices.Count;
+                    }
+                }
+
                 var trendPoints = new List<ObservablePoint>(allYears.Count);
                 for (int i = 0; i < allYears.Count; i++)
                 {
                     if (!int.TryParse(allYears[i], CultureInfo.InvariantCulture, out int yr)) continue;
                     if (yr < activeTrend.FirstActiveYear) continue;
-                    double ty = activeTrend.EvaluateYear(yr);
+                    double ty = baselineOffset + activeTrend.EvaluateYear(yr);
                     if (ty > maxYearTotal) maxYearTotal = ty;
                     trendPoints.Add(new ObservablePoint(i, ty));
                 }
@@ -490,10 +461,6 @@ public sealed partial class DashboardViewModel : ViewModelBase
                 }
             }
         }
-        else
-        {
-            YearlyCategoryTrend.Clear();
-        }
 
         YearlyCategorySeries = seriesList.ToArray();
         YearlyCategoryXAxes = ChartHelpers.BuildCategoryXAxis(allYears, isLineChart: false);
@@ -503,11 +470,17 @@ public sealed partial class DashboardViewModel : ViewModelBase
 
         var capturedTrend = activeTrend;
         var capturedLabel = activeTrendLabel;
+        var capturedSwatch = activeTrendSwatch;
 
         YearlyCategoryTooltipProvider = idx =>
         {
             if (idx < 0 || idx >= allYears.Count) return null;
-            var rows = new List<ChartTooltipRow>(perCatValues.Count + 1);
+            if (capturedTrend is not null)
+            {
+                return BuildTrendTooltip(capturedLabel, capturedSwatch, capturedTrend, currency, privacy);
+            }
+
+            var rows = new List<ChartTooltipRow>(perCatValues.Count);
             double total = 0;
             foreach (var item in perCatValues)
             {
@@ -515,19 +488,6 @@ public sealed partial class DashboardViewModel : ViewModelBase
                 total += v;
                 rows.Add(new ChartTooltipRow(item.Brush, item.Name, CurrencyFormatter.FormatDollars(v, currency, false, privacy)));
             }
-
-            if (capturedTrend is { HasTrend: true } &&
-                int.TryParse(allYears[idx], CultureInfo.InvariantCulture, out int yr) &&
-                yr >= capturedTrend.FirstActiveYear)
-            {
-                double trendVal = capturedTrend.EvaluateYear(yr);
-                rows.Add(new ChartTooltipRow(
-                    trendBrush,
-                    $"Trend ({capturedLabel})",
-                    CurrencyFormatter.FormatDollars(trendVal, currency, false, privacy),
-                    trendBrush));
-            }
-
             return new ChartTooltipData(
                 allYears[idx],
                 rows,
@@ -573,6 +533,45 @@ public sealed partial class DashboardViewModel : ViewModelBase
                 name,
                 [new ChartTooltipRow(info.Brush, pctText, amtText)]);
         };
+    }
+
+    private static ChartTooltipData BuildTrendTooltip(
+        string label,
+        IBrush swatchBrush,
+        SpendingTrendResult trend,
+        string currency,
+        bool privacy)
+    {
+        if (!trend.HasTrend)
+        {
+            return new ChartTooltipData(
+                $"{label} Trend",
+                [new ChartTooltipRow(swatchBrush, trend.InsufficientDataReason ?? "Need at least 2 years of data", "—")]);
+        }
+
+        var pctBrush = trend.AnnualizedGrowthFraction > 0.0005
+            ? RisingBrush
+            : trend.AnnualizedGrowthFraction < -0.0005
+                ? FallingBrush
+                : FlatBrush;
+
+        return new ChartTooltipData(
+            $"{label} Trend",
+            [
+                new ChartTooltipRow(
+                    pctBrush,
+                    "Annualized",
+                    $"{CurrencyFormatter.FormatPercent(trend.AnnualizedGrowthFraction, signed: true, decimals: 1)}/yr",
+                    pctBrush),
+                new ChartTooltipRow(
+                    swatchBrush,
+                    $"{trend.CurrentYear} Est.",
+                    CurrencyFormatter.FormatDollars(trend.CurrentYearEstimateDollars, currency, noCents: true, privacyMode: privacy)),
+                new ChartTooltipRow(
+                    swatchBrush,
+                    $"{trend.NextYear} Est.",
+                    CurrencyFormatter.FormatDollars(trend.NextYearEstimateDollars, currency, noCents: true, privacyMode: privacy))
+            ]);
     }
 
     private static LineSeries<ObservablePoint> CreateTrendLineSeries(IReadOnlyList<ObservablePoint> points) =>
