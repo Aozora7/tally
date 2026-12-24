@@ -72,6 +72,59 @@
                                      ChartHeight="260" />
       </StackPanel>
 
+      <!-- Yearly Summary Table -->
+      <StackPanel Spacing="10">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="Yearly Summary" Classes="section-title" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Content="{Binding YearlySummarySortLabel}" Classes="subtle" Command="{Binding ToggleYearlySummarySortCommand}" />
+        </Grid>
+        <Border Classes="card" Padding="0">
+          <DataGrid ItemsSource="{Binding YearlySummaryRows}"
+                    IsReadOnly="True"
+                    AutoGenerateColumns="False"
+                    CanUserSortColumns="False"
+                    BorderThickness="0">
+            <DataGrid.Columns>
+              <DataGridTemplateColumn Header="Year" Width="100">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:YearlyPortfolioRowViewModel">
+                    <TextBlock Text="{Binding YearDisplay}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn Header="Starting Value" Width="*">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:YearlyPortfolioRowViewModel">
+                    <TextBlock Text="{Binding StartingValueDisplay}" Classes="mono" FontWeight="{Binding ValueFontWeight}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn Header="Net Change" Width="*">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:YearlyPortfolioRowViewModel">
+                    <TextBlock Text="{Binding NetChangeDisplay}" Foreground="{Binding NetChangeBrush}" Classes="mono" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn Header="Contributions" Width="*">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:YearlyPortfolioRowViewModel">
+                    <TextBlock Text="{Binding ContributionsDisplay}" Foreground="{Binding ContributionsBrush}" Classes="mono" FontWeight="{Binding ValueFontWeight}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn Header="Gain" Width="*">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:YearlyPortfolioRowViewModel">
+                    <TextBlock Text="{Binding GainDisplay}" Foreground="{Binding GainBrush}" Classes="mono" FontWeight="{Binding ValueFontWeight}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+            </DataGrid.Columns>
+          </DataGrid>
+        </Border>
+      </StackPanel>
+
       <!-- Current Holdings Table -->
       <StackPanel Spacing="10">
         <TextBlock Text="{Binding HoldingsHeader}" Classes="section-title" />

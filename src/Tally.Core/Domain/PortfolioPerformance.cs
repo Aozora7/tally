@@ -4,6 +4,14 @@ namespace Tally.Core.Domain;
 
 public sealed record TwrPoint(string YearMonth, double Twr);
 
+public sealed record YearlyPortfolioSummaryRow(
+    int Year,
+    long StartingValueCents,
+    long EndingValueCents,
+    long NetChangeCents,
+    long ContributionsCents,
+    long GainCents);
+
 public sealed record PortfolioPerformanceResult(
     long NetInvestedCents,
     long CurrentValueCents,
@@ -13,7 +21,8 @@ public sealed record PortfolioPerformanceResult(
     double MaxDrawdown,
     IReadOnlyList<TwrPoint> TwrOverTime,
     IReadOnlyList<PortfolioCheckpoint> Checkpoints,
-    PortfolioCheckpoint? LatestCheckpoint);
+    PortfolioCheckpoint? LatestCheckpoint,
+    IReadOnlyList<YearlyPortfolioSummaryRow> YearlySummary);
 
 public static class PortfolioPerformance
 {
@@ -24,11 +33,12 @@ public static class PortfolioPerformance
         DateOnly? today = null)
     {
         var txns = securityTransactions.ToList();
-        var checkpoints = PortfolioCheckpoints.ComputeMonthlyCheckpoints(securities, txns, priceCache, today);
+        var prices = priceCache as IReadOnlyList<SecurityPriceCacheEntry> ?? priceCache.ToList();
+        var checkpoints = PortfolioCheckpoints.ComputeMonthlyCheckpoints(securities, txns, prices, today);
 
         if (checkpoints.Count == 0)
         {
-            return new PortfolioPerformanceResult(0, 0, 0, null, null, 0.0, [], [], null);
+            return new PortfolioPerformanceResult(0, 0, 0, null, null, 0.0, [], [], null, []);
         }
 
         long totalInvestedCents = 0;
@@ -95,6 +105,12 @@ public static class PortfolioPerformance
             }
         }
 
+        var sortedTxns = txns.OrderBy(t => t.Date, StringComparer.Ordinal).ToList();
+        var range = PortfolioCheckpoints.ResolveMonthRange(sortedTxns, prices, today);
+        var yearlySummary = range is { } r
+            ? ComputeYearlySummary(sortedTxns, checkpoints, r.FirstYearMonth, r.LastIncludedMonth)
+            : [];
+
         return new PortfolioPerformanceResult(
             totalInvestedCents,
             latest.TotalValueCents,
@@ -104,6 +120,69 @@ public static class PortfolioPerformance
             maxDrawdown,
             twrPoints,
             checkpoints,
-            latest);
+            latest,
+            yearlySummary);
+    }
+
+    private static List<YearlyPortfolioSummaryRow> ComputeYearlySummary(
+        IReadOnlyList<SecurityTransaction> sortedTxns,
+        IReadOnlyList<PortfolioCheckpoint> checkpoints,
+        string firstYearMonth,
+        string lastIncludedMonth)
+    {
+        var checkpointByYm = checkpoints.ToDictionary(c => c.YearMonth, StringComparer.Ordinal);
+        int firstYear = int.Parse(firstYearMonth[..4]);
+        int lastYear = int.Parse(lastIncludedMonth[..4]);
+
+        var rows = new List<YearlyPortfolioSummaryRow>(lastYear - firstYear + 1);
+        long prevEndValue = 0;
+        long prevEndCostBasis = 0;
+        long cumulativeCostBasis = 0;
+        int txnIdx = 0;
+
+        for (int year = firstYear; year <= lastYear; year++)
+        {
+            string yearEndYm = year == lastYear ? lastIncludedMonth : $"{year:D4}-12";
+            string yearEndIso = PortfolioCheckpoints.GetMonthEndIso(yearEndYm);
+
+            while (txnIdx < sortedTxns.Count && string.CompareOrdinal(sortedTxns[txnIdx].Date, yearEndIso) <= 0)
+            {
+                var t = sortedTxns[txnIdx++];
+                cumulativeCostBasis += t.Type == SecurityTransactionType.Buy
+                    ? SecuritiesMath.TxnCostCents(t)
+                    : -SecuritiesMath.TxnProceedsCents(t);
+            }
+
+            long endValue;
+            long endCostBasis;
+            if (checkpointByYm.TryGetValue(yearEndYm, out var cp))
+            {
+                endValue = cp.TotalValueCents;
+                endCostBasis = cp.CostBasisCents;
+            }
+            else
+            {
+                endValue = 0;
+                endCostBasis = cumulativeCostBasis;
+            }
+
+            long startingValue = prevEndValue;
+            long netChange = endValue - startingValue;
+            long contributions = endCostBasis - prevEndCostBasis;
+            long gain = netChange - contributions;
+
+            rows.Add(new YearlyPortfolioSummaryRow(
+                year,
+                startingValue,
+                endValue,
+                netChange,
+                contributions,
+                gain));
+
+            prevEndValue = endValue;
+            prevEndCostBasis = endCostBasis;
+        }
+
+        return rows;
     }
 }

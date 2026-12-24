@@ -14,6 +14,43 @@ using Tally.Core.Stores;
 
 namespace Tally.App.ViewModels;
 
+public sealed class YearlyPortfolioRowViewModel
+{
+    public string YearDisplay { get; }
+    public string StartingValueDisplay { get; }
+    public string NetChangeDisplay { get; }
+    public IBrush NetChangeBrush { get; }
+    public string ContributionsDisplay { get; }
+    public IBrush ContributionsBrush { get; }
+    public string GainDisplay { get; }
+    public IBrush GainBrush { get; }
+    public FontWeight ValueFontWeight { get; }
+    public bool IsTotalRow { get; }
+
+    public YearlyPortfolioRowViewModel(
+        string yearDisplay,
+        string startingValueDisplay,
+        string netChangeDisplay,
+        IBrush netChangeBrush,
+        string contributionsDisplay,
+        IBrush contributionsBrush,
+        string gainDisplay,
+        IBrush gainBrush,
+        bool isTotalRow = false)
+    {
+        YearDisplay = yearDisplay;
+        StartingValueDisplay = startingValueDisplay;
+        NetChangeDisplay = netChangeDisplay;
+        NetChangeBrush = netChangeBrush;
+        ContributionsDisplay = contributionsDisplay;
+        ContributionsBrush = contributionsBrush;
+        GainDisplay = gainDisplay;
+        GainBrush = gainBrush;
+        ValueFontWeight = isTotalRow ? FontWeight.SemiBold : FontWeight.Normal;
+        IsTotalRow = isTotalRow;
+    }
+}
+
 public sealed class HoldingRowViewModel
 {
     public string SecurityDisplay { get; }
@@ -71,6 +108,11 @@ public sealed partial class PortfolioViewModel : ViewModelBase
     [ObservableProperty] private RectangularSection[] _valueSections = [];
     [ObservableProperty] private Func<int, ChartTooltipData?>? _valueTooltipProvider;
 
+    [ObservableProperty] private bool _yearlySummaryDescending = true;
+
+    public string YearlySummarySortLabel => YearlySummaryDescending ? "Sort: Newest First ↓" : "Sort: Oldest First ↑";
+
+    public ObservableCollection<YearlyPortfolioRowViewModel> YearlySummaryRows { get; } = [];
     public ObservableCollection<HoldingRowViewModel> Holdings { get; } = [];
 
     public PortfolioViewModel(
@@ -90,6 +132,14 @@ public sealed partial class PortfolioViewModel : ViewModelBase
     }
 
     public override void OnNavigatedTo() => Refresh();
+
+    [RelayCommand]
+    private void ToggleYearlySummarySort()
+    {
+        YearlySummaryDescending = !YearlySummaryDescending;
+        OnPropertyChanged(nameof(YearlySummarySortLabel));
+        Refresh();
+    }
 
     [RelayCommand]
     private async Task FetchCurrentPricesAsync()
@@ -254,6 +304,44 @@ public sealed partial class PortfolioViewModel : ViewModelBase
                 "Total",
                 CurrencyFormatter.FormatCents(cp.TotalValueCents, currency, false, privacy));
         };
+
+        // Yearly Summary Table
+        var neutralBrush = ChartHelpers.ParseBrush("#C1C2C5");
+        YearlySummaryRows.Clear();
+        if (perf.YearlySummary.Count > 0)
+        {
+            var summaryRows = YearlySummaryDescending
+                ? perf.YearlySummary.Reverse()
+                : perf.YearlySummary;
+
+            foreach (var r in summaryRows)
+            {
+                YearlySummaryRows.Add(new YearlyPortfolioRowViewModel(
+                    r.Year.ToString(),
+                    CurrencyFormatter.FormatCents(r.StartingValueCents, currency, false, privacy),
+                    CurrencyFormatter.FormatCents(r.NetChangeCents, currency, false, privacy),
+                    r.NetChangeCents > 0 ? greenBrush : r.NetChangeCents < 0 ? redBrush : neutralBrush,
+                    CurrencyFormatter.FormatCents(r.ContributionsCents, currency, false, privacy),
+                    r.ContributionsCents > 0 ? blueBrush : r.ContributionsCents < 0 ? redBrush : neutralBrush,
+                    CurrencyFormatter.FormatCents(r.GainCents, currency, false, privacy),
+                    r.GainCents > 0 ? greenBrush : r.GainCents < 0 ? redBrush : neutralBrush));
+            }
+
+            long totalNetChange = perf.YearlySummary.Sum(r => r.NetChangeCents);
+            long totalContributions = perf.YearlySummary.Sum(r => r.ContributionsCents);
+            long totalGain = perf.YearlySummary.Sum(r => r.GainCents);
+
+            YearlySummaryRows.Add(new YearlyPortfolioRowViewModel(
+                "Total",
+                "—",
+                CurrencyFormatter.FormatCents(totalNetChange, currency, false, privacy),
+                totalNetChange > 0 ? greenBrush : totalNetChange < 0 ? redBrush : neutralBrush,
+                CurrencyFormatter.FormatCents(totalContributions, currency, false, privacy),
+                totalContributions > 0 ? blueBrush : totalContributions < 0 ? redBrush : neutralBrush,
+                CurrencyFormatter.FormatCents(totalGain, currency, false, privacy),
+                totalGain > 0 ? greenBrush : totalGain < 0 ? redBrush : neutralBrush,
+                isTotalRow: true));
+        }
 
         // Current Holdings Table
         Holdings.Clear();

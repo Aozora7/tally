@@ -265,6 +265,114 @@ public sealed class DomainAlgorithmTests
     }
 
     [Fact]
+    public void PortfolioPerformance_YearlySummary_SplitsNetChangeIntoContributionsAndGain()
+    {
+        var secs = new[] { new Security { Id = "s1", Ticker = "AAA.DE" } };
+        var trades = new[]
+        {
+            // 2023-06: Buy 10 @ $100 + $5 fee = $1,005.00
+            new SecurityTransaction
+            {
+                Id = "t1", Date = "2023-06-15", Type = SecurityTransactionType.Buy,
+                SecurityId = "s1", Units = 100_000, PricePerUnit = 1_000_000, Fees = 50_000
+            },
+            // 2024-03: Buy 10 @ $120 + $5 fee = $1,205.00
+            new SecurityTransaction
+            {
+                Id = "t2", Date = "2024-03-10", Type = SecurityTransactionType.Buy,
+                SecurityId = "s1", Units = 100_000, PricePerUnit = 1_200_000, Fees = 50_000
+            },
+            // 2025-05: Sell 5 @ $140 - $5 fee = -$695.00 contribution
+            new SecurityTransaction
+            {
+                Id = "t3", Date = "2025-05-01", Type = SecurityTransactionType.Sell,
+                SecurityId = "s1", Units = 50_000, PricePerUnit = 1_400_000, Fees = 50_000
+            }
+        };
+        var prices = new[]
+        {
+            new SecurityPriceCacheEntry { Id = "s1_2023-12", SecurityId = "s1", YearMonth = "2023-12", Price = 1_100_000, Final = true }, // 10 * 110 = $1,100
+            new SecurityPriceCacheEntry { Id = "s1_2024-12", SecurityId = "s1", YearMonth = "2024-12", Price = 1_300_000, Final = true }, // 20 * 130 = $2,600
+            new SecurityPriceCacheEntry { Id = "s1_2025-12", SecurityId = "s1", YearMonth = "2025-12", Price = 1_500_000, Final = true }, // 15 * 150 = $2,250
+            new SecurityPriceCacheEntry { Id = "s1_2026-04", SecurityId = "s1", YearMonth = "2026-04", Price = 1_400_000, Final = false } // 15 * 140 = $2,100
+        };
+
+        var perf = PortfolioPerformance.Compute(secs, trades, prices, new DateOnly(2026, 4, 15));
+        Assert.Equal(4, perf.YearlySummary.Count);
+
+        // 2023: Start $0, End $1,100, Net +$1,100, Contrib +$1,005, Gain +$95
+        Assert.Equal(new YearlyPortfolioSummaryRow(2023, 0, 110_000, 110_000, 100_500, 9_500), perf.YearlySummary[0]);
+        // 2024: Start $1,100, End $2,600, Net +$1,500, Contrib +$1,205, Gain +$295
+        Assert.Equal(new YearlyPortfolioSummaryRow(2024, 110_000, 260_000, 150_000, 120_500, 29_500), perf.YearlySummary[1]);
+        // 2025: Start $2,600, End $2,250, Net -$350, Contrib -$695, Gain +$345
+        Assert.Equal(new YearlyPortfolioSummaryRow(2025, 260_000, 225_000, -35_000, -69_500, 34_500), perf.YearlySummary[2]);
+        // 2026 (YTD through 2026-04): Start $2,250, End $2,100, Net -$150, Contrib $0, Gain -$150
+        Assert.Equal(new YearlyPortfolioSummaryRow(2026, 225_000, 210_000, -15_000, 0, -15_000), perf.YearlySummary[3]);
+
+        // Totals telescope exactly to portfolio KPIs
+        Assert.Equal(perf.CurrentValueCents, perf.YearlySummary.Sum(r => r.NetChangeCents));
+        Assert.Equal(perf.NetInvestedCents, perf.YearlySummary.Sum(r => r.ContributionsCents));
+        Assert.Equal(perf.TotalGainLossCents, perf.YearlySummary.Sum(r => r.GainCents));
+    }
+
+    [Fact]
+    public void PortfolioPerformance_YearlySummary_HandlesFullLiquidationAndReentryAndUncachedCurrentMonth()
+    {
+        var secs = new[] { new Security { Id = "s1", Ticker = "AAA.DE" } };
+        var trades = new[]
+        {
+            // 2022: Buy 10 @ $100 = $1,000
+            new SecurityTransaction
+            {
+                Id = "t1", Date = "2022-06-01", Type = SecurityTransactionType.Buy,
+                SecurityId = "s1", Units = 100_000, PricePerUnit = 1_000_000, Fees = 0
+            },
+            // 2023-06: Sell all 10 @ $120 = $1,200 proceeds (0 holdings at 2023-12)
+            new SecurityTransaction
+            {
+                Id = "t2", Date = "2023-06-01", Type = SecurityTransactionType.Sell,
+                SecurityId = "s1", Units = 100_000, PricePerUnit = 1_200_000, Fees = 0
+            },
+            // 2025-02: Re-enter 10 @ $100 = $1,000
+            new SecurityTransaction
+            {
+                Id = "t3", Date = "2025-02-01", Type = SecurityTransactionType.Buy,
+                SecurityId = "s1", Units = 100_000, PricePerUnit = 1_000_000, Fees = 0
+            },
+            // 2026-04: Trade in uncached current month (should not distort 2026-03 cutoff)
+            new SecurityTransaction
+            {
+                Id = "t4", Date = "2026-04-02", Type = SecurityTransactionType.Buy,
+                SecurityId = "s1", Units = 50_000, PricePerUnit = 1_000_000, Fees = 0
+            }
+        };
+        var prices = new[]
+        {
+            new SecurityPriceCacheEntry { Id = "s1_2022-12", SecurityId = "s1", YearMonth = "2022-12", Price = 1_100_000, Final = true }, // $1,100
+            new SecurityPriceCacheEntry { Id = "s1_2025-12", SecurityId = "s1", YearMonth = "2025-12", Price = 1_150_000, Final = true }, // $1,150
+            new SecurityPriceCacheEntry { Id = "s1_2026-03", SecurityId = "s1", YearMonth = "2026-03", Price = 1_250_000, Final = true }  // $1,250 (2026-04 NOT cached)
+        };
+
+        var perf = PortfolioPerformance.Compute(secs, trades, prices, new DateOnly(2026, 4, 15));
+        Assert.Equal(5, perf.YearlySummary.Count);
+
+        // 2022: Start $0, End $1,100, Net +$1,100, Contrib +$1,000, Gain +$100
+        Assert.Equal(new YearlyPortfolioSummaryRow(2022, 0, 110_000, 110_000, 100_000, 10_000), perf.YearlySummary[0]);
+        // 2023: Liquidated at $1,200 from $1,100 start -> Net -$1,100, Contrib -$1,200, Gain +$100
+        Assert.Equal(new YearlyPortfolioSummaryRow(2023, 110_000, 0, -110_000, -120_000, 10_000), perf.YearlySummary[1]);
+        // 2024: No holdings, no trades -> all 0
+        Assert.Equal(new YearlyPortfolioSummaryRow(2024, 0, 0, 0, 0, 0), perf.YearlySummary[2]);
+        // 2025: Re-entered $1,000, ended $1,150 -> Net +$1,150, Contrib +$1,000, Gain +$150
+        Assert.Equal(new YearlyPortfolioSummaryRow(2025, 0, 115_000, 115_000, 100_000, 15_000), perf.YearlySummary[3]);
+        // 2026 (through 2026-03): Start $1,150, End $1,250, Net +$100, Contrib $0, Gain +$100 (April buy excluded until April priced)
+        Assert.Equal(new YearlyPortfolioSummaryRow(2026, 115_000, 125_000, 10_000, 0, 10_000), perf.YearlySummary[4]);
+
+        // Empty portfolio produces empty summary
+        var empty = PortfolioPerformance.Compute(secs, [], prices, new DateOnly(2026, 4, 15));
+        Assert.Empty(empty.YearlySummary);
+    }
+
+    [Fact]
     public void SecurityPerformance_RespectsInceptionDateAndIntradaySeries()
     {
         var daily = new[]
@@ -463,6 +571,19 @@ public sealed class DomainAlgorithmTests
         Assert.NotNull(portfolio.LatestCheckpoint);
         Assert.True(portfolio.CurrentValueCents > 0);
         Assert.NotNull(portfolio.AnnualizedTwr);
+        Assert.NotEmpty(portfolio.YearlySummary);
+        Assert.Equal(0L, portfolio.YearlySummary[0].StartingValueCents);
+        for (int i = 0; i < portfolio.YearlySummary.Count; i++)
+        {
+            var row = portfolio.YearlySummary[i];
+            Assert.Equal(row.EndingValueCents - row.StartingValueCents, row.NetChangeCents);
+            Assert.Equal(row.ContributionsCents + row.GainCents, row.NetChangeCents);
+            if (i > 0)
+            {
+                Assert.Equal(portfolio.YearlySummary[i - 1].EndingValueCents, row.StartingValueCents);
+            }
+        }
+        Assert.Equal(portfolio.YearlySummary[^1].EndingValueCents, portfolio.YearlySummary.Sum(r => r.NetChangeCents));
 
         var activeSecs = SecurityPerformance.GetActiveSecurities(state.Securities ?? [], state.SecurityTransactions ?? []);
         Assert.NotEmpty(activeSecs);

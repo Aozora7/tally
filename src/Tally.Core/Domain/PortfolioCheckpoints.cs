@@ -31,32 +31,18 @@ public static class PortfolioCheckpoints
 
         if (sortedTxns.Count == 0) return [];
 
+        var prices = priceCache as IReadOnlyList<SecurityPriceCacheEntry> ?? priceCache.ToList();
+        var range = ResolveMonthRange(sortedTxns, prices, today);
+        if (range is null) return [];
+
         var secMap = securities.ToDictionary(s => s.Id, StringComparer.Ordinal);
         var priceMap = new Dictionary<string, SecurityPriceCacheEntry>(StringComparer.Ordinal);
-        bool includeCurrentMonth = false;
-
-        var now = today ?? DateOnly.FromDateTime(DateTime.Now);
-        var currentYearMonth = $"{now.Year:D4}-{now.Month:D2}";
-
-        foreach (var entry in priceCache)
+        foreach (var entry in prices)
         {
             priceMap[$"{entry.SecurityId}_{entry.YearMonth}"] = entry;
-            if (entry.YearMonth == currentYearMonth)
-            {
-                includeCurrentMonth = true;
-            }
         }
 
-        var firstYearMonth = sortedTxns[0].Date[..7];
-        var lastIncludedMonth = includeCurrentMonth
-            ? currentYearMonth
-            : PreviousMonth(currentYearMonth);
-
-        if (string.CompareOrdinal(firstYearMonth, lastIncludedMonth) > 0)
-        {
-            // All trades happened in current month and no current month price cached yet -> include current month so holdings still appear
-            lastIncludedMonth = firstYearMonth;
-        }
+        var (firstYearMonth, lastIncludedMonth) = range.Value;
 
         var months = GenerateMonthSequence(firstYearMonth, lastIncludedMonth);
         var checkpoints = new List<PortfolioCheckpoint>(months.Count);
@@ -118,6 +104,31 @@ public static class PortfolioCheckpoints
         }
 
         return checkpoints;
+    }
+
+    public static (string FirstYearMonth, string LastIncludedMonth)? ResolveMonthRange(
+        IReadOnlyList<SecurityTransaction> sortedTxns,
+        IEnumerable<SecurityPriceCacheEntry> priceCache,
+        DateOnly? today = null)
+    {
+        if (sortedTxns.Count == 0) return null;
+
+        var now = today ?? DateOnly.FromDateTime(DateTime.Now);
+        var currentYearMonth = $"{now.Year:D4}-{now.Month:D2}";
+        bool includeCurrentMonth = priceCache.Any(entry => entry.YearMonth == currentYearMonth);
+
+        var firstYearMonth = sortedTxns[0].Date[..7];
+        var lastIncludedMonth = includeCurrentMonth
+            ? currentYearMonth
+            : PreviousMonth(currentYearMonth);
+
+        if (string.CompareOrdinal(firstYearMonth, lastIncludedMonth) > 0)
+        {
+            // All trades happened in current month and no current month price cached yet -> include current month so holdings still appear
+            lastIncludedMonth = firstYearMonth;
+        }
+
+        return (firstYearMonth, lastIncludedMonth);
     }
 
     public static string PreviousMonth(string yearMonth)
