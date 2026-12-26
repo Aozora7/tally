@@ -39,6 +39,27 @@ public sealed record TransactionRuleApplyResult(
     IReadOnlyList<string> TransactionIdsToDelete,
     IReadOnlyList<Transaction> TransactionsToUpdate);
 
+public sealed record RuleDiagnostic(
+    string RuleId,
+    int EffectiveTransactionMatches,
+    int RawTransactionMatches,
+    int EffectiveTriageMatches,
+    int ShadowedCount,
+    bool IsCompletelyShadowed,
+    string? ShadowedByRuleName,
+    string? LastMatchedDate);
+
+public sealed record RuleLiveSample(
+    string Date,
+    long Amount,
+    string Description,
+    bool IsTriage);
+
+public sealed record RuleLivePreview(
+    int TransactionMatchCount,
+    int TriageMatchCount,
+    IReadOnlyList<RuleLiveSample> Samples);
+
 public static class RulesEngine
 {
     public static string? ValidateRule(Rule rule)
@@ -312,5 +333,184 @@ public static class RulesEngine
         }
 
         return new TransactionRuleApplyResult(toDelete, toUpdate);
+    }
+
+    public static Dictionary<string, RuleDiagnostic> ComputeDiagnostics(
+        IEnumerable<Rule> rules,
+        IEnumerable<Transaction> transactions,
+        IEnumerable<TriageTransaction> triageItems)
+    {
+        var ordered = rules.OrderBy(r => r.SortOrder).ToList();
+        var txns = transactions as IReadOnlyList<Transaction> ?? transactions.ToList();
+        var triage = triageItems as IReadOnlyList<TriageTransaction> ?? triageItems.ToList();
+
+        var effectiveTxn = new int[ordered.Count];
+        var rawTxn = new int[ordered.Count];
+        var effectiveTriage = new int[ordered.Count];
+        var lastDate = new string?[ordered.Count];
+        var shadowedBy = new string?[ordered.Count];
+
+        // Compile regexes once per rule for fast diagnostics over thousands of transactions
+        var compiled = new Regex?[ordered.Count];
+        for (int i = 0; i < ordered.Count; i++)
+        {
+            if (!string.IsNullOrWhiteSpace(ordered[i].MatchPattern))
+            {
+                try
+                {
+                    compiled[i] = new Regex(ordered[i].MatchPattern!, RegexOptions.IgnoreCase | RegexOptions.Compiled);
+                }
+                catch
+                {
+                    compiled[i] = null;
+                }
+            }
+        }
+
+        bool MatchesCompiled(int idx, string date, long amount, string description)
+        {
+            var rule = ordered[idx];
+            bool hasCondition = false;
+            if (!string.IsNullOrWhiteSpace(rule.MatchPattern))
+            {
+                hasCondition = true;
+                var rx = compiled[idx];
+                if (rx is null || !rx.IsMatch(description)) return false;
+            }
+            if (rule.MatchMinAmount.HasValue)
+            {
+                hasCondition = true;
+                if (amount < rule.MatchMinAmount.Value) return false;
+            }
+            if (rule.MatchMaxAmount.HasValue)
+            {
+                hasCondition = true;
+                if (amount > rule.MatchMaxAmount.Value) return false;
+            }
+            if (!string.IsNullOrWhiteSpace(rule.MatchMinDate))
+            {
+                hasCondition = true;
+                if (string.CompareOrdinal(date, rule.MatchMinDate) < 0) return false;
+            }
+            if (!string.IsNullOrWhiteSpace(rule.MatchMaxDate))
+            {
+                hasCondition = true;
+                if (string.CompareOrdinal(date, rule.MatchMaxDate) > 0) return false;
+            }
+            return hasCondition;
+        }
+
+        foreach (var t in txns)
+        {
+            int winnerIdx = -1;
+            for (int i = 0; i < ordered.Count; i++)
+            {
+                if (!MatchesCompiled(i, t.Date, t.Amount, t.Description)) continue;
+                rawTxn[i]++;
+                if (winnerIdx < 0)
+                {
+                    winnerIdx = i;
+                    effectiveTxn[i]++;
+                    if (lastDate[i] is null || string.CompareOrdinal(t.Date, lastDate[i]) > 0)
+                        lastDate[i] = t.Date;
+                }
+                else if (shadowedBy[i] is null)
+                {
+                    shadowedBy[i] = ordered[winnerIdx].Name;
+                }
+            }
+        }
+
+        foreach (var t in triage)
+        {
+            for (int i = 0; i < ordered.Count; i++)
+            {
+                if (!MatchesCompiled(i, t.Date, t.Amount, t.Description)) continue;
+                effectiveTriage[i]++;
+                if (lastDate[i] is null || string.CompareOrdinal(t.Date, lastDate[i]) > 0)
+                    lastDate[i] = t.Date;
+                break;
+            }
+        }
+
+        var result = new Dictionary<string, RuleDiagnostic>(ordered.Count, StringComparer.Ordinal);
+        for (int i = 0; i < ordered.Count; i++)
+        {
+            int shadowed = rawTxn[i] - effectiveTxn[i];
+            result[ordered[i].Id] = new RuleDiagnostic(
+                ordered[i].Id,
+                effectiveTxn[i],
+                rawTxn[i],
+                effectiveTriage[i],
+                shadowed,
+                IsCompletelyShadowed: rawTxn[i] > 0 && effectiveTxn[i] == 0,
+                ShadowedByRuleName: shadowed > 0 ? shadowedBy[i] : null,
+                LastMatchedDate: lastDate[i]);
+        }
+
+        return result;
+    }
+
+    public static RuleLivePreview PreviewSingleRuleLive(
+        Rule candidate,
+        IEnumerable<Transaction> transactions,
+        IEnumerable<TriageTransaction> triageItems,
+        int maxSamples = 5)
+    {
+        bool hasCondition =
+            !string.IsNullOrWhiteSpace(candidate.MatchPattern) ||
+            candidate.MatchMinAmount.HasValue ||
+            candidate.MatchMaxAmount.HasValue ||
+            !string.IsNullOrWhiteSpace(candidate.MatchMinDate) ||
+            !string.IsNullOrWhiteSpace(candidate.MatchMaxDate);
+
+        if (!hasCondition)
+        {
+            return new RuleLivePreview(0, 0, []);
+        }
+
+        Regex? rx = null;
+        if (!string.IsNullOrWhiteSpace(candidate.MatchPattern))
+        {
+            try
+            {
+                rx = new Regex(candidate.MatchPattern, RegexOptions.IgnoreCase);
+            }
+            catch
+            {
+                return new RuleLivePreview(0, 0, []);
+            }
+        }
+
+        bool Matches(string date, long amount, string desc)
+        {
+            if (rx is not null && !rx.IsMatch(desc)) return false;
+            if (candidate.MatchMinAmount.HasValue && amount < candidate.MatchMinAmount.Value) return false;
+            if (candidate.MatchMaxAmount.HasValue && amount > candidate.MatchMaxAmount.Value) return false;
+            if (!string.IsNullOrWhiteSpace(candidate.MatchMinDate) && string.CompareOrdinal(date, candidate.MatchMinDate) < 0) return false;
+            if (!string.IsNullOrWhiteSpace(candidate.MatchMaxDate) && string.CompareOrdinal(date, candidate.MatchMaxDate) > 0) return false;
+            return true;
+        }
+
+        var samples = new List<RuleLiveSample>(maxSamples);
+        int triageMatches = 0;
+        foreach (var t in triageItems.OrderByDescending(x => x.Date, StringComparer.Ordinal))
+        {
+            if (!Matches(t.Date, t.Amount, t.Description)) continue;
+            triageMatches++;
+            if (samples.Count < maxSamples)
+                samples.Add(new RuleLiveSample(t.Date, t.Amount, t.Description, IsTriage: true));
+        }
+
+        int txnMatches = 0;
+        foreach (var t in transactions.OrderByDescending(x => x.Date, StringComparer.Ordinal))
+        {
+            if (!Matches(t.Date, t.Amount, t.Description)) continue;
+            txnMatches++;
+            if (samples.Count < maxSamples)
+                samples.Add(new RuleLiveSample(t.Date, t.Amount, t.Description, IsTriage: false));
+        }
+
+        return new RuleLivePreview(txnMatches, triageMatches, samples);
     }
 }

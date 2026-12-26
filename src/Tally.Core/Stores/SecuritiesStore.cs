@@ -10,7 +10,8 @@ public sealed record SecurityPerformanceBatchUpdate(
     string? DailyEndDateExclusive,
     IReadOnlyList<SecurityPerformancePrice> DailyPrices,
     IReadOnlyList<SecurityPerformanceIntradayPrice> IntradayPrices,
-    SecurityPerformanceMetadata? Metadata);
+    SecurityPerformanceMetadata? Metadata,
+    IReadOnlyList<SecurityPriceCacheEntry>? DerivedMonthlyEntries = null);
 
 public sealed class SecuritiesStore
 {
@@ -520,6 +521,26 @@ public sealed class SecuritiesStore
             }
         }
 
+        var monthlyToWrite = new List<SecurityPriceCacheEntry>();
+        foreach (var u in batch)
+        {
+            if (u.DerivedMonthlyEntries is null) continue;
+            foreach (var raw in u.DerivedMonthlyEntries)
+            {
+                var entry = raw with { Id = $"{raw.SecurityId}_{raw.YearMonth}" };
+                if (entry.Final)
+                {
+                    _priceCache[entry.Id] = entry;
+                    monthlyToWrite.Add(entry);
+                }
+                else if (!_priceCache.TryGetValue(entry.Id, out var existing) || !existing.Final)
+                {
+                    _priceCache[entry.Id] = entry;
+                    monthlyToWrite.Add(entry);
+                }
+            }
+        }
+
         _writeQueue.Enqueue(async conn =>
         {
             await using var tx = (SqliteTransaction)await conn.BeginTransactionAsync();
@@ -602,6 +623,50 @@ public sealed class SecuritiesStore
                     pMetaInc.Value = u.Metadata.InceptionDate;
                     pMetaVer.Value = (object?)u.Metadata.CacheVersion ?? DBNull.Value;
                     await upsertMeta.ExecuteNonQueryAsync();
+                }
+            }
+
+            if (monthlyToWrite.Count > 0)
+            {
+                await using var cmdFinal = conn.CreateCommand();
+                cmdFinal.Transaction = tx;
+                cmdFinal.CommandText = "INSERT OR REPLACE INTO security_price_cache (id, security_id, year_month, price, is_final) VALUES ($id, $sec, $ym, $p, 1)";
+                var pfId = cmdFinal.Parameters.Add("$id", SqliteType.Text);
+                var pfSec = cmdFinal.Parameters.Add("$sec", SqliteType.Text);
+                var pfYm = cmdFinal.Parameters.Add("$ym", SqliteType.Text);
+                var pfP = cmdFinal.Parameters.Add("$p", SqliteType.Integer);
+
+                await using var cmdProv = conn.CreateCommand();
+                cmdProv.Transaction = tx;
+                cmdProv.CommandText = """
+                    INSERT INTO security_price_cache (id, security_id, year_month, price, is_final)
+                    VALUES ($id, $sec, $ym, $p, 0)
+                    ON CONFLICT(id) DO UPDATE SET price = excluded.price, is_final = 0
+                    WHERE security_price_cache.is_final = 0
+                    """;
+                var ppId = cmdProv.Parameters.Add("$id", SqliteType.Text);
+                var ppSec = cmdProv.Parameters.Add("$sec", SqliteType.Text);
+                var ppYm = cmdProv.Parameters.Add("$ym", SqliteType.Text);
+                var ppP = cmdProv.Parameters.Add("$p", SqliteType.Integer);
+
+                foreach (var e in monthlyToWrite)
+                {
+                    if (e.Final)
+                    {
+                        pfId.Value = e.Id;
+                        pfSec.Value = e.SecurityId;
+                        pfYm.Value = e.YearMonth;
+                        pfP.Value = e.Price;
+                        await cmdFinal.ExecuteNonQueryAsync();
+                    }
+                    else
+                    {
+                        ppId.Value = e.Id;
+                        ppSec.Value = e.SecurityId;
+                        ppYm.Value = e.YearMonth;
+                        ppP.Value = e.Price;
+                        await cmdProv.ExecuteNonQueryAsync();
+                    }
                 }
             }
 

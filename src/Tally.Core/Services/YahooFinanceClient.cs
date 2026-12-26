@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using Tally.Core.Domain;
 using Tally.Core.Models;
@@ -21,12 +22,22 @@ public sealed class YahooFinanceClient
 {
     public const int PerformanceCacheVersion = 3;
     private const string BaseUrl = "https://query1.finance.yahoo.com/v8/finance/chart/";
+    private const int MaxRetries = 2;
 
     private readonly HttpClient _http;
+    private readonly TimeSpan _requestDelay;
+    private readonly TimeSpan _retryBaseDelay;
+    private readonly SemaphoreSlim _paceLock = new(1, 1);
+    private DateTimeOffset _lastRequestUtc = DateTimeOffset.MinValue;
 
-    public YahooFinanceClient(HttpClient? httpClient = null)
+    public YahooFinanceClient(
+        HttpClient? httpClient = null,
+        TimeSpan? requestDelay = null,
+        TimeSpan? retryBaseDelay = null)
     {
         _http = httpClient ?? new HttpClient();
+        _requestDelay = requestDelay ?? TimeSpan.FromMilliseconds(250);
+        _retryBaseDelay = retryBaseDelay ?? TimeSpan.FromMilliseconds(1500);
         if (!_http.DefaultRequestHeaders.UserAgent.Any())
         {
             _http.DefaultRequestHeaders.UserAgent.ParseAdd(
@@ -180,10 +191,76 @@ public sealed class YahooFinanceClient
 
     private async Task<JsonDocument> GetChartDocumentAsync(string url, CancellationToken ct)
     {
-        using var resp = await _http.GetAsync(url, ct);
-        resp.EnsureSuccessStatusCode();
-        await using var stream = await resp.Content.ReadAsStreamAsync(ct);
-        return await JsonDocument.ParseAsync(stream, cancellationToken: ct);
+        for (int attempt = 0; attempt <= MaxRetries; attempt++)
+        {
+            await WaitForPaceSlotAsync(ct).ConfigureAwait(false);
+
+            using var resp = await _http.GetAsync(url, ct).ConfigureAwait(false);
+            if (resp.IsSuccessStatusCode)
+            {
+                await using var stream = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+                return await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
+            }
+
+            bool isRetryable = resp.StatusCode is HttpStatusCode.TooManyRequests
+                or HttpStatusCode.BadGateway
+                or HttpStatusCode.ServiceUnavailable
+                or HttpStatusCode.GatewayTimeout;
+
+            if (!isRetryable || attempt == MaxRetries)
+            {
+                if (resp.StatusCode == HttpStatusCode.TooManyRequests)
+                {
+                    throw new HttpRequestException(
+                        "Yahoo Finance rate limit reached (HTTP 429). Please wait a moment and try again.",
+                        null,
+                        resp.StatusCode);
+                }
+                resp.EnsureSuccessStatusCode();
+            }
+
+            var delay = ComputeRetryDelay(resp, attempt);
+            if (delay > TimeSpan.Zero)
+            {
+                await Task.Delay(delay, ct).ConfigureAwait(false);
+            }
+        }
+
+        throw new InvalidOperationException("Unreachable retry loop termination.");
+    }
+
+    private async Task WaitForPaceSlotAsync(CancellationToken ct)
+    {
+        if (_requestDelay <= TimeSpan.Zero) return;
+
+        await _paceLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var now = DateTimeOffset.UtcNow;
+            var elapsed = now - _lastRequestUtc;
+            if (elapsed < _requestDelay)
+            {
+                await Task.Delay(_requestDelay - elapsed, ct).ConfigureAwait(false);
+            }
+            _lastRequestUtc = DateTimeOffset.UtcNow;
+        }
+        finally
+        {
+            _paceLock.Release();
+        }
+    }
+
+    private TimeSpan ComputeRetryDelay(HttpResponseMessage resp, int attempt)
+    {
+        if (resp.Headers.RetryAfter?.Delta is { } retryAfter && retryAfter > TimeSpan.Zero)
+        {
+            return retryAfter > TimeSpan.FromSeconds(15) ? TimeSpan.FromSeconds(15) : retryAfter;
+        }
+
+        if (_retryBaseDelay <= TimeSpan.Zero) return TimeSpan.Zero;
+        double multiplier = Math.Pow(2, attempt);
+        var computed = TimeSpan.FromMilliseconds(_retryBaseDelay.TotalMilliseconds * multiplier);
+        return computed > TimeSpan.FromSeconds(15) ? TimeSpan.FromSeconds(15) : computed;
     }
 
     private static bool TryGetFirstResult(JsonDocument doc, out JsonElement result)
@@ -456,35 +533,135 @@ public sealed class PriceRefreshService
         return (updated, errors);
     }
 
-    public async Task<(int SecuritiesRefreshed, List<string> Errors)> RefreshPerformancePricesAsync(CancellationToken ct = default)
+    public async Task<(int SecuritiesRefreshed, List<string> Errors)> RefreshPerformancePricesAsync(
+        bool includeBenchmarks = false,
+        IProgress<string>? progress = null,
+        CancellationToken ct = default)
     {
         var active = SecurityPerformance.GetActiveSecurities(_store.Securities, _store.SecurityTransactions);
+        var activeIds = active.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+
+        // Also include closed positions that have trades (daily closes only, and only if missing coverage)
+        var tradedSecIds = _store.SecurityTransactions
+            .Select(t => t.SecurityId)
+            .ToHashSet(StringComparer.Ordinal);
+
+        var targets = new List<(Security Sec, bool FetchIntraday, bool IsClosedPosition)>();
+        foreach (var sec in active)
+        {
+            targets.Add((sec, true, false));
+        }
+
+        foreach (var sec in _store.Securities.OrderBy(s => s.Ticker, StringComparer.OrdinalIgnoreCase))
+        {
+            if (activeIds.Contains(sec.Id)) continue;
+            if (tradedSecIds.Contains(sec.Id))
+            {
+                targets.Add((sec, false, true));
+            }
+            else if (includeBenchmarks)
+            {
+                targets.Add((sec, true, false));
+            }
+        }
+
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var startDate = SecurityPerformance.GetRequiredHistoryStart(_store.SecurityTransactions, today);
+        var currentYm = $"{today.Year:D4}-{today.Month:D2}";
+        var globalStartDate = SecurityPerformance.GetRequiredHistoryStart(_store.SecurityTransactions, today);
         var endDate = today.AddDays(1);
-        var startIso = startDate.ToString("yyyy-MM-dd");
-        var endIso = endDate.ToString("yyyy-MM-dd");
+
+        var existingDailyBySec = _store.SecurityPerformancePrices
+            .GroupBy(p => p.SecurityId, StringComparer.Ordinal)
+            .ToDictionary(
+                g => g.Key,
+                g => g.OrderBy(x => x.Date, StringComparer.Ordinal).ToList(),
+                StringComparer.Ordinal);
+
+        var tradesBySec = _store.SecurityTransactions
+            .GroupBy(t => t.SecurityId, StringComparer.Ordinal)
+            .ToDictionary(
+                g => g.Key,
+                g => g.OrderBy(x => x.Date, StringComparer.Ordinal).ToList(),
+                StringComparer.Ordinal);
 
         var errors = new List<string>();
         var updates = new List<SecurityPerformanceBatchUpdate>();
+        int idx = 0;
 
-        foreach (var sec in active)
+        foreach (var (sec, fetchIntraday, isClosed) in targets)
         {
+            idx++;
+            ct.ThrowIfCancellationRequested();
+
             try
             {
-                var dailyTask = _yahoo.FetchDailyPricesAsync(sec.Ticker, startDate, endDate, ct);
-                var intradayTask = _yahoo.FetchIntradayPricesAsync(sec.Ticker, ct);
-                await Task.WhenAll(dailyTask, intradayTask);
+                existingDailyBySec.TryGetValue(sec.Id, out var cachedDaily);
+                var existingMeta = _store.GetPerformanceMetadata(sec.Id);
 
-                var dailyRes = dailyTask.Result;
-                var intradayRes = intradayTask.Result;
+                // For closed positions, we only need daily history from first trade - 10d through last trade + 5d
+                DateOnly requiredStart = globalStartDate;
+                DateOnly requiredEnd = endDate;
+                if (isClosed && tradesBySec.TryGetValue(sec.Id, out var secTrades) && secTrades.Count > 0)
+                {
+                    if (DateOnly.TryParse(secTrades[0].Date, out var firstTd))
+                        requiredStart = firstTd.AddDays(-10);
+                    if (DateOnly.TryParse(secTrades[^1].Date, out var lastTd))
+                    {
+                        var closedEnd = lastTd.AddDays(5);
+                        requiredEnd = closedEnd < endDate ? closedEnd : endDate;
+                    }
 
-                string? inceptionDate = dailyRes.InceptionDate;
+                    // Skip closed positions that already have complete cached daily coverage!
+                    if (cachedDaily is { Count: > 0 } &&
+                        existingMeta?.CacheVersion == YahooFinanceClient.PerformanceCacheVersion &&
+                        DateOnly.TryParse(cachedDaily[0].Date, out var cMin) &&
+                        DateOnly.TryParse(cachedDaily[^1].Date, out var cMax))
+                    {
+                        bool coversStart = cMin <= requiredStart.AddDays(10) ||
+                            (DateOnly.TryParse(existingMeta.InceptionDate, out var inc) && cMin <= inc.AddDays(10));
+                        bool coversEnd = cMax >= requiredEnd.AddDays(-5);
+                        if (coversStart && coversEnd)
+                        {
+                            continue;
+                        }
+                    }
+                }
+
+                // Determine incremental vs full range fetch to minimize payload and avoid rate limits
+                DateOnly fetchStart = requiredStart;
+                bool isIncremental = false;
+                if (cachedDaily is { Count: > 0 } &&
+                    existingMeta?.CacheVersion == YahooFinanceClient.PerformanceCacheVersion &&
+                    DateOnly.TryParse(cachedDaily[0].Date, out var minCached) &&
+                    DateOnly.TryParse(cachedDaily[^1].Date, out var maxCached))
+                {
+                    bool hasHistory = minCached <= requiredStart.AddDays(10) ||
+                        (DateOnly.TryParse(existingMeta.InceptionDate, out var incDate) && minCached <= incDate.AddDays(10));
+                    if (hasHistory)
+                    {
+                        var incrementalStart = maxCached.AddDays(-7);
+                        if (incrementalStart > requiredStart)
+                        {
+                            fetchStart = incrementalStart;
+                            isIncremental = true;
+                        }
+                    }
+                }
+
+                progress?.Report($"Fetching {sec.Ticker} ({idx}/{targets.Count})...");
+
+                // Fetch sequentially so YahooFinanceClient's polite pacer spaces requests cleanly
+                var dailyRes = await _yahoo.FetchDailyPricesAsync(sec.Ticker, fetchStart, requiredEnd, ct).ConfigureAwait(false);
+                var intradayRes = fetchIntraday
+                    ? await _yahoo.FetchIntradayPricesAsync(sec.Ticker, ct).ConfigureAwait(false)
+                    : [];
+
+                string? inceptionDate = dailyRes.InceptionDate ?? existingMeta?.InceptionDate;
                 bool usedFullRange = false;
 
-                if (string.IsNullOrWhiteSpace(inceptionDate))
+                if (!isIncremental && string.IsNullOrWhiteSpace(inceptionDate))
                 {
-                    var maxRes = await _yahoo.FetchDailyPricesAsync(sec.Ticker, null, null, ct);
+                    var maxRes = await _yahoo.FetchDailyPricesAsync(sec.Ticker, null, null, ct).ConfigureAwait(false);
                     if (maxRes.Prices.Count > 0)
                     {
                         dailyRes = maxRes;
@@ -514,15 +691,19 @@ public sealed class PriceRefreshService
                         InceptionDate = inceptionDate,
                         CacheVersion = YahooFinanceClient.PerformanceCacheVersion
                     }
-                    : null;
+                    : existingMeta;
+
+                // Derive monthly close entries from the fetched daily/intraday data (zero extra HTTP requests!)
+                var derivedMonthly = DeriveMonthlyCacheEntries(sec.Id, dailyRes.Prices, intradayRes, currentYm);
 
                 updates.Add(new SecurityPerformanceBatchUpdate(
                     sec.Id,
-                    usedFullRange ? null : startIso,
-                    usedFullRange ? null : endIso,
+                    usedFullRange ? null : fetchStart.ToString("yyyy-MM-dd"),
+                    usedFullRange ? null : requiredEnd.ToString("yyyy-MM-dd"),
                     dailyEntities,
                     intradayEntities,
-                    metadata));
+                    metadata,
+                    derivedMonthly));
             }
             catch (Exception ex)
             {
@@ -536,5 +717,61 @@ public sealed class PriceRefreshService
         }
 
         return (updates.Count, errors);
+    }
+
+    private static List<SecurityPriceCacheEntry> DeriveMonthlyCacheEntries(
+        string securityId,
+        IReadOnlyList<(string Date, long Price)> dailyPrices,
+        IReadOnlyList<(long Timestamp, long Price)> intradayPrices,
+        string currentYm)
+    {
+        var lastByMonth = new Dictionary<string, (string Date, long Price)>(StringComparer.Ordinal);
+        foreach (var (date, price) in dailyPrices)
+        {
+            if (price <= 0 || date.Length < 7) continue;
+            var ym = date[..7];
+            if (!lastByMonth.TryGetValue(ym, out var existing) || string.CompareOrdinal(date, existing.Date) >= 0)
+            {
+                lastByMonth[ym] = (date, price);
+            }
+        }
+
+        var entries = new List<SecurityPriceCacheEntry>(lastByMonth.Count + 1);
+        foreach (var (ym, (_, price)) in lastByMonth)
+        {
+            bool isPastMonth = string.CompareOrdinal(ym, currentYm) < 0;
+            entries.Add(new SecurityPriceCacheEntry
+            {
+                Id = $"{securityId}_{ym}",
+                SecurityId = securityId,
+                YearMonth = ym,
+                Price = price,
+                Final = isPastMonth
+            });
+        }
+
+        // If intraday has a fresher current-month price, use it for provisional currentYm
+        if (intradayPrices.Count > 0)
+        {
+            var latestIntra = intradayPrices.OrderBy(p => p.Timestamp).Last();
+            if (latestIntra.Price > 0)
+            {
+                var intraYm = DateTimeOffset.FromUnixTimeSeconds(latestIntra.Timestamp).UtcDateTime.ToString("yyyy-MM");
+                if (intraYm == currentYm)
+                {
+                    entries.RemoveAll(e => e.YearMonth == currentYm);
+                    entries.Add(new SecurityPriceCacheEntry
+                    {
+                        Id = $"{securityId}_{currentYm}",
+                        SecurityId = securityId,
+                        YearMonth = currentYm,
+                        Price = latestIntra.Price,
+                        Final = false
+                    });
+                }
+            }
+        }
+
+        return entries;
     }
 }

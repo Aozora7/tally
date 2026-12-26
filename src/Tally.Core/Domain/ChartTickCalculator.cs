@@ -63,6 +63,51 @@ public static class ChartTickCalculator
         return labels;
     }
 
+    public static string[] ComputeDailyDateTickLabels(IReadOnlyList<string> dates)
+    {
+        int n = dates.Count;
+        var labels = new string[n];
+        Array.Fill(labels, string.Empty);
+        if (n == 0) return labels;
+
+        // Count distinct YYYY-MM months to pick a clean step identical to monthly charts
+        var distinctMonths = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var d in dates)
+        {
+            if (d.Length >= 7) distinctMonths.Add(d[..7]);
+        }
+
+        int monthCount = distinctMonths.Count;
+        int step = monthCount switch
+        {
+            <= 18 => 1,
+            <= 36 => 2,
+            <= 96 => 3,
+            <= 160 => 6,
+            _ => 12
+        };
+
+        string? lastSeenYm = null;
+        for (int i = 0; i < n; i++)
+        {
+            var d = dates[i];
+            if (d.Length < 7) continue;
+            var ym = d[..7];
+            if (ym == lastSeenYm) continue;
+            lastSeenYm = ym;
+
+            if (int.TryParse(ym.AsSpan(5, 2), out var month) && month is >= 1 and <= 12)
+            {
+                if ((month - 1) % step == 0)
+                {
+                    labels[i] = MonthNames[month - 1];
+                }
+            }
+        }
+
+        return labels;
+    }
+
     public static string[] ComputeYearTickLabels(IReadOnlyList<string> yearMonths, IReadOnlyList<YearGroup>? groups = null)
     {
         int n = yearMonths.Count;
