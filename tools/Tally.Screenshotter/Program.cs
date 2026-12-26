@@ -310,6 +310,7 @@ internal static class Program
                 new() { Id = Guid.NewGuid().ToString(), SecurityId = sec3.Id, Type = SecurityTransactionType.Buy, Date = "2025-10-05", Units = 15_0000, PricePerUnit = 415_0000, Fees = 2_0000 },
                 new() { Id = Guid.NewGuid().ToString(), SecurityId = sec4.Id, Type = SecurityTransactionType.Sell, Date = "2025-11-20", Units = 25_0000, PricePerUnit = 242_5000, Fees = 2_5000 },
                 new() { Id = Guid.NewGuid().ToString(), SecurityId = sec2.Id, Type = SecurityTransactionType.Sell, Date = "2026-02-12", Units = 20_0000, PricePerUnit = 49_8000, Fees = 3_0000 },
+                new() { Id = Guid.NewGuid().ToString(), SecurityId = sec1.Id, Type = SecurityTransactionType.Buy, Date = "2026-06-15", Units = 25_0000, PricePerUnit = 128_0000, Fees = 4_5000 },
             };
 
             var priceCache = new List<SecurityPriceCacheEntry>();
@@ -498,6 +499,21 @@ internal static class Program
                 await WaitRenderAsync(700);
                 SaveShot(win, "Performance_1M.png");
                 perfVm.SelectPeriodCommand.Execute("1Y");
+            }
+
+            if (ShouldCapture("Performance_Focus"))
+            {
+                nav.NavigateTo(NavRoute.Performance);
+                await WaitRenderAsync(400);
+                var perfVm = sp.GetRequiredService<SecurityPerformanceViewModel>();
+                var vwce = perfVm.FocusOptions.FirstOrDefault(o => o.Label == "VWCE.DE");
+                if (vwce is not null)
+                {
+                    perfVm.SelectFocusSecurityCommand.Execute(vwce);
+                    await WaitRenderAsync(600);
+                    SaveShot(win, "Performance_Focus.png");
+                    perfVm.SelectFocusSecurityCommand.Execute(perfVm.FocusOptions[0]);
+                }
             }
 
             if (ShouldCapture("Performance_Tables"))

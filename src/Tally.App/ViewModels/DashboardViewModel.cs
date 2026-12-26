@@ -9,7 +9,9 @@ using LiveChartsCore.SkiaSharpView.Painting;
 using LiveChartsCore.SkiaSharpView.Painting.Effects;
 using SkiaSharp;
 using Tally.App.Controls;
+using Tally.App.Services;
 using Tally.Core.Domain;
+using Tally.Core.Models;
 using Tally.Core.Stores;
 
 namespace Tally.App.ViewModels;
@@ -26,9 +28,14 @@ public sealed partial class DashboardViewModel : ViewModelBase
 
     private readonly FinanceStore _finance;
     private readonly SettingsStore _settings;
+    private readonly INavigationService _navigation;
+    private readonly TransactionsViewModel _transactionsVm;
 
     private string? _monthlyTrendKey;
     private string? _yearlyCategoryTrendKey;
+    private List<string> _lastMonthlyYearMonths = [];
+    private List<string> _lastYearlyYears = [];
+    private Dictionary<string, string> _categoryIdByName = new(StringComparer.Ordinal);
 
     // KPI values
     [ObservableProperty] private string _totalIncomeDisplay = "$0.00";
@@ -44,6 +51,7 @@ public sealed partial class DashboardViewModel : ViewModelBase
     [ObservableProperty] private RectangularSection[] _monthlyExpensesSections = [];
     [ObservableProperty] private Func<int, ChartTooltipData?>? _monthlyExpensesTooltipProvider;
     [ObservableProperty] private Action<ChartPlotClickInfo>? _monthlyExpensesClickHandler;
+    [ObservableProperty] private Action<ChartPlotClickInfo>? _monthlyExpensesDoubleClickHandler;
 
     // Chart 2: Spending by Category per Year
     [ObservableProperty] private ISeries[] _yearlyCategorySeries = [];
@@ -52,19 +60,30 @@ public sealed partial class DashboardViewModel : ViewModelBase
     [ObservableProperty] private RectangularSection[] _yearlyCategorySections = [];
     [ObservableProperty] private Func<int, ChartTooltipData?>? _yearlyCategoryTooltipProvider;
     [ObservableProperty] private Action<ChartPlotClickInfo>? _yearlyCategoryClickHandler;
+    [ObservableProperty] private Action<ChartPlotClickInfo>? _yearlyCategoryDoubleClickHandler;
 
     // Chart 3: Category Breakdown Donut
     [ObservableProperty] private ISeries[] _donutSeries = [];
     [ObservableProperty] private ChartLegendItem[] _donutLegend = [];
     [ObservableProperty] private Func<string, ChartTooltipData?>? _donutTooltipProvider;
+    [ObservableProperty] private Action<string>? _donutSliceClickHandler;
 
-    public DashboardViewModel(FinanceStore finance, SettingsStore settings)
+    public DashboardViewModel(
+        FinanceStore finance,
+        SettingsStore settings,
+        INavigationService navigation,
+        TransactionsViewModel transactionsVm)
     {
         _finance = finance;
         _settings = settings;
+        _navigation = navigation;
+        _transactionsVm = transactionsVm;
 
         MonthlyExpensesClickHandler = OnMonthlyChartClicked;
+        MonthlyExpensesDoubleClickHandler = OnMonthlyChartDoubleClicked;
         YearlyCategoryClickHandler = OnYearlyCategoryChartClicked;
+        YearlyCategoryDoubleClickHandler = OnYearlyCategoryChartDoubleClicked;
+        DonutSliceClickHandler = OnDonutSliceClicked;
 
         _finance.Changed += Refresh;
         _settings.Changed += Refresh;
@@ -89,6 +108,56 @@ public sealed partial class DashboardViewModel : ViewModelBase
             : TotalTrendKey;
         _yearlyCategoryTrendKey = string.Equals(_yearlyCategoryTrendKey, key, StringComparison.Ordinal) ? null : key;
         BuildDashboard();
+    }
+
+    private void OnMonthlyChartDoubleClicked(ChartPlotClickInfo info)
+    {
+        if (info.Index < 0 || info.Index >= _lastMonthlyYearMonths.Count) return;
+
+        // Revert click-1 trend toggle so returning to Dashboard preserves previous state
+        OnMonthlyChartClicked(info);
+
+        var ym = _lastMonthlyYearMonths[info.Index];
+        CategoryType? type = info.SeriesName switch
+        {
+            "Fixed" => CategoryType.Fixed,
+            "Cyclical" => CategoryType.Cyclical,
+            "Irregular" => CategoryType.Irregular,
+            _ => null
+        };
+
+        _transactionsVm.ApplyDrillThroughFilter(
+            dateFrom: $"{ym}-01",
+            dateTo: PortfolioCheckpoints.GetMonthEndIso(ym),
+            categoryType: type);
+        _navigation.NavigateTo(NavRoute.Transactions);
+    }
+
+    private void OnYearlyCategoryChartDoubleClicked(ChartPlotClickInfo info)
+    {
+        if (info.Index < 0 || info.Index >= _lastYearlyYears.Count) return;
+
+        // Revert click-1 trend toggle so returning to Dashboard preserves previous state
+        OnYearlyCategoryChartClicked(info);
+
+        var year = _lastYearlyYears[info.Index];
+        string? catId = !string.IsNullOrWhiteSpace(info.SeriesName) &&
+                        _categoryIdByName.TryGetValue(info.SeriesName, out var cid)
+            ? cid
+            : null;
+
+        _transactionsVm.ApplyDrillThroughFilter(
+            dateFrom: $"{year}-01-01",
+            dateTo: $"{year}-12-31",
+            categoryId: catId);
+        _navigation.NavigateTo(NavRoute.Transactions);
+    }
+
+    private void OnDonutSliceClicked(string categoryName)
+    {
+        if (!_categoryIdByName.TryGetValue(categoryName, out var catId)) return;
+        _transactionsVm.ApplyDrillThroughFilter(categoryId: catId);
+        _navigation.NavigateTo(NavRoute.Transactions);
     }
 
     private void Refresh()
@@ -160,6 +229,7 @@ public sealed partial class DashboardViewModel : ViewModelBase
     {
         var monthly = PivotTableCalculator.ComputeMonthlyPivotTable(txns, cats);
         var yearMonths = monthly.Select(m => m.YearMonth).ToList();
+        _lastMonthlyYearMonths = yearMonths;
 
         var fixedVals = monthly.Select(m => Math.Max(0.0, -m.FixedCents / 100.0)).ToArray();
         var cyclicalVals = monthly.Select(m => Math.Max(0.0, -m.CyclicalCents / 100.0)).ToArray();
@@ -351,6 +421,7 @@ public sealed partial class DashboardViewModel : ViewModelBase
     {
         var allSpending = TransactionAnalytics.ComputeYearlyCategorySpending(txns, cats);
         var spending = allSpending.Take(8).ToList();
+        _categoryIdByName = spending.ToDictionary(c => c.CategoryName, c => c.CategoryId, StringComparer.Ordinal);
 
         if (_yearlyCategoryTrendKey is not null &&
             !string.Equals(_yearlyCategoryTrendKey, TotalTrendKey, StringComparison.Ordinal) &&
@@ -364,6 +435,7 @@ public sealed partial class DashboardViewModel : ViewModelBase
             .Distinct(StringComparer.Ordinal)
             .OrderBy(y => y, StringComparer.Ordinal)
             .ToList();
+        _lastYearlyYears = allYears;
 
         bool dimOthers = _yearlyCategoryTrendKey is not null &&
                          !string.Equals(_yearlyCategoryTrendKey, TotalTrendKey, StringComparison.Ordinal);

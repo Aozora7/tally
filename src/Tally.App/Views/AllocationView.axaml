@@ -44,9 +44,70 @@
         </StackPanel>
       </Border>
 
-      <!-- Current vs Target Allocation Table -->
+      <!-- Unified Current vs Target Allocation + Inline Rebalance Slider -->
       <StackPanel Spacing="10">
         <TextBlock Text="Current vs Target Allocation" Classes="section-title" />
+
+        <!-- Inline Rebalance Slider Bar (mouse-friendly -10k to +10k, optional direct numeric input) -->
+        <Border Classes="card" Padding="16,12">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="14">
+              <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
+                <TextBlock Text="Rebalance Amount" FontWeight="SemiBold" FontSize="13" />
+                <TextBlock Text="Drag slider to simulate deposit (+) or withdrawal (-)" Classes="muted" FontSize="11.5" />
+              </StackPanel>
+
+              <Grid Grid.Column="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" VerticalAlignment="Center">
+                <TextBlock Grid.Column="0" Text="-10k" Classes="mono muted" FontSize="11.5" VerticalAlignment="Center" />
+                <Slider Grid.Column="1"
+                        Minimum="-10000"
+                        Maximum="10000"
+                        Value="{Binding RebalanceSliderValue}"
+                        TickFrequency="100"
+                        IsSnapToTickEnabled="True"
+                        SmallChange="100"
+                        LargeChange="500"
+                        VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2" Text="+10k" Classes="mono muted" FontSize="11.5" VerticalAlignment="Center" />
+              </Grid>
+
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <Button Content="-5k" Classes="pill compact" Command="{Binding SetPresetAmountCommand}" CommandParameter="-5000" />
+                <Button Content="-1k" Classes="pill compact" Command="{Binding SetPresetAmountCommand}" CommandParameter="-1000" />
+                <Button Content="0" Classes="pill compact" Command="{Binding SetPresetAmountCommand}" CommandParameter="0" />
+                <Button Content="+1k" Classes="pill compact" Command="{Binding SetPresetAmountCommand}" CommandParameter="1000" />
+                <Button Content="+5k" Classes="pill compact" Command="{Binding SetPresetAmountCommand}" CommandParameter="5000" />
+              </StackPanel>
+
+              <TextBox Grid.Column="3"
+                       Text="{Binding RebalanceAmountText}"
+                       Classes="num"
+                       Width="105"
+                       PlaceholderText="0"
+                       VerticalAlignment="Center" />
+            </Grid>
+
+            <!-- Live Recommendation Banner -->
+            <Border Background="{StaticResource ElevatedBgBrush}"
+                    BorderBrush="{StaticResource SubtleBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="12,8"
+                    IsVisible="{Binding HasRecommendation}">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Text="RECOMMENDED TRADE" Classes="kpi-label" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding RecommendationTitle}"
+                           Foreground="{Binding RecommendationBrush}"
+                           Classes="mono"
+                           FontSize="14"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Border>
+
+        <!-- Unified Table (includes Trade & After Dev columns) -->
         <Border Classes="card" Padding="0" ClipToBounds="True">
           <StackPanel>
             <DataGrid ItemsSource="{Binding AllocationRows}"
@@ -58,7 +119,7 @@
                       BorderThickness="0">
               <DataGrid.Columns>
                 <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" SortMemberPath="Ticker" Width="*" />
-                <DataGridTemplateColumn SortMemberPath="CurrentValueCents" Width="*">
+                <DataGridTemplateColumn SortMemberPath="CurrentValueCents" Width="1.05*">
                   <DataGridTemplateColumn.Header>
                     <TextBlock Text="Current Value" HorizontalAlignment="Right" />
                   </DataGridTemplateColumn.Header>
@@ -68,7 +129,7 @@
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn SortMemberPath="CurrentPct" Width="110">
+                <DataGridTemplateColumn SortMemberPath="CurrentPct" Width="0.78*">
                   <DataGridTemplateColumn.Header>
                     <TextBlock Text="Current %" HorizontalAlignment="Right" />
                   </DataGridTemplateColumn.Header>
@@ -78,7 +139,7 @@
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn SortMemberPath="TargetPct" Width="110">
+                <DataGridTemplateColumn SortMemberPath="TargetPct" Width="0.78*">
                   <DataGridTemplateColumn.Header>
                     <TextBlock Text="Target %" HorizontalAlignment="Right" />
                   </DataGridTemplateColumn.Header>
@@ -88,7 +149,7 @@
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn SortMemberPath="DeviationPct" Width="110">
+                <DataGridTemplateColumn SortMemberPath="DeviationPct" Width="0.78*">
                   <DataGridTemplateColumn.Header>
                     <TextBlock Text="Deviation" HorizontalAlignment="Right" />
                   </DataGridTemplateColumn.Header>
@@ -98,23 +159,38 @@
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn SortMemberPath="TargetValueCents" Width="*">
+                <DataGridTemplateColumn SortMemberPath="DeviationValueCents" Width="1.0*">
                   <DataGridTemplateColumn.Header>
-                    <TextBlock Text="Target Value" HorizontalAlignment="Right" />
-                  </DataGridTemplateColumn.Header>
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate x:DataType="vm:AllocationRowViewModel">
-                      <TextBlock Text="{Binding TargetValueDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTemplateColumn SortMemberPath="DeviationValueCents" Width="*">
-                  <DataGridTemplateColumn.Header>
-                    <TextBlock Text="Deviation Value" HorizontalAlignment="Right" />
+                    <TextBlock Text="Dev Value" HorizontalAlignment="Right" />
                   </DataGridTemplateColumn.Header>
                   <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate x:DataType="vm:AllocationRowViewModel">
                       <TextBlock Text="{Binding DeviationValueDisplay}" Foreground="{Binding DeviationValueBrush}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn SortMemberPath="TradeCents" Width="1.35*">
+                  <DataGridTemplateColumn.Header>
+                    <TextBlock Text="Rebalance Trade" HorizontalAlignment="Right" />
+                  </DataGridTemplateColumn.Header>
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:AllocationRowViewModel">
+                      <Panel VerticalAlignment="Center" HorizontalAlignment="Right">
+                        <Border Classes="badge" Background="{Binding TradeBadgeBg}" IsVisible="{Binding HasTrade}">
+                          <TextBlock Text="{Binding TradeDisplay}" Foreground="{Binding TradeBadgeFg}" Classes="mono" FontSize="12" FontWeight="SemiBold" />
+                        </Border>
+                        <TextBlock Text="{Binding TradeDisplay}" Foreground="{Binding TradeBadgeFg}" Classes="mono" IsVisible="{Binding !HasTrade}" />
+                      </Panel>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn SortMemberPath="AfterDevPct" Width="0.82*">
+                  <DataGridTemplateColumn.Header>
+                    <TextBlock Text="After Dev" HorizontalAlignment="Right" />
+                  </DataGridTemplateColumn.Header>
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:AllocationRowViewModel">
+                      <TextBlock Text="{Binding AfterDevDisplay}" Foreground="{Binding AfterDevBrush}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
@@ -123,99 +199,17 @@
 
             <!-- Pinned Total Row -->
             <Border Classes="table-total-row" IsVisible="{Binding HasAllocationTotal}">
-              <Grid ColumnDefinitions="*,*,110,110,110,*,*">
+              <Grid ColumnDefinitions="*,1.05*,0.78*,0.78*,0.78*,1.0*,1.35*,0.82*">
                 <TextBlock Grid.Column="0" Text="{Binding AllocationTotal.Ticker}" FontWeight="SemiBold" FontSize="13" Margin="12,0" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" Text="{Binding AllocationTotal.CurrentValueDisplay}" Classes="mono" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Right" Margin="12,0" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="2" Text="{Binding AllocationTotal.CurrentPctDisplay}" Classes="mono" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Right" Margin="12,0" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="3" Text="{Binding AllocationTotal.TargetPctDisplay}" Classes="mono" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Right" Margin="12,0" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="5" Text="{Binding AllocationTotal.TargetValueDisplay}" Classes="mono" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Right" Margin="12,0" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="6" Text="{Binding AllocationTotal.TradeDisplay}" Classes="mono muted" FontWeight="SemiBold" FontSize="12.5" HorizontalAlignment="Right" Margin="12,0" VerticalAlignment="Center" />
               </Grid>
             </Border>
           </StackPanel>
         </Border>
       </StackPanel>
-
-      <!-- Rebalance Calculator -->
-      <Border Classes="card">
-        <StackPanel Spacing="12">
-          <TextBlock Text="Rebalance Calculator" Classes="section-title" />
-          <TextBlock Text="Enter a deposit (positive) or withdrawal (negative) amount to see which single security to trade." Classes="muted" />
-
-          <StackPanel Spacing="4" HorizontalAlignment="Left">
-            <TextBlock Text="Transaction Amount" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
-            <TextBox Text="{Binding RebalanceAmountText}" Classes="num" Width="220" PlaceholderText="e.g. 1000 or -500" />
-          </StackPanel>
-
-          <Border Classes="card"
-                  Background="{StaticResource ElevatedBgBrush}"
-                  IsVisible="{Binding HasRecommendation}">
-            <StackPanel Spacing="12">
-              <StackPanel Spacing="2">
-                <TextBlock Text="RECOMMENDED TRADE" Classes="kpi-label" />
-                <TextBlock Text="{Binding RecommendationTitle}"
-                           Foreground="{Binding RecommendationBrush}"
-                           Classes="mono"
-                           FontSize="18"
-                           FontWeight="SemiBold" />
-              </StackPanel>
-
-              <Border Classes="card" Padding="0" ClipToBounds="True">
-                <DataGrid ItemsSource="{Binding RebalancePreviewRows}"
-                          IsReadOnly="True"
-                          AutoGenerateColumns="False"
-                          CanUserSortColumns="True"
-                          controls:DataGridSortHelper.DefaultSortMember="Ticker"
-                          controls:DataGridSortHelper.DefaultSortDirection="Ascending"
-                          BorderThickness="0">
-                  <DataGrid.Columns>
-                    <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" SortMemberPath="Ticker" Width="*" />
-                    <DataGridTemplateColumn SortMemberPath="NewValueCents" Width="*">
-                      <DataGridTemplateColumn.Header>
-                        <TextBlock Text="New Value" HorizontalAlignment="Right" />
-                      </DataGridTemplateColumn.Header>
-                      <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate x:DataType="vm:RebalancePreviewRowViewModel">
-                          <TextBlock Text="{Binding NewValueDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                        </DataTemplate>
-                      </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn SortMemberPath="NewPct" Width="110">
-                      <DataGridTemplateColumn.Header>
-                        <TextBlock Text="New %" HorizontalAlignment="Right" />
-                      </DataGridTemplateColumn.Header>
-                      <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate x:DataType="vm:RebalancePreviewRowViewModel">
-                          <TextBlock Text="{Binding NewPctDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                        </DataTemplate>
-                      </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn SortMemberPath="TargetPct" Width="110">
-                      <DataGridTemplateColumn.Header>
-                        <TextBlock Text="Target %" HorizontalAlignment="Right" />
-                      </DataGridTemplateColumn.Header>
-                      <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate x:DataType="vm:RebalancePreviewRowViewModel">
-                          <TextBlock Text="{Binding TargetPctDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                        </DataTemplate>
-                      </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn SortMemberPath="Deviation" Width="120">
-                      <DataGridTemplateColumn.Header>
-                        <TextBlock Text="Resulting Dev" HorizontalAlignment="Right" />
-                      </DataGridTemplateColumn.Header>
-                      <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate x:DataType="vm:RebalancePreviewRowViewModel">
-                          <TextBlock Text="{Binding DeviationDisplay}" Foreground="{Binding DeviationBrush}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                        </DataTemplate>
-                      </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                  </DataGrid.Columns>
-                </DataGrid>
-              </Border>
-            </StackPanel>
-          </Border>
-        </StackPanel>
-      </Border>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

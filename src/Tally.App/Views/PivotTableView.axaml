@@ -6,14 +6,18 @@
              x:DataType="vm:PivotTableViewModel">
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
     <StackPanel Spacing="22" Margin="28,24">
-      <TextBlock Text="Pivot Table" Classes="page-title" />
+      <StackPanel Spacing="3">
+        <TextBlock Text="Pivot Table" Classes="page-title" />
+        <TextBlock Text="Double-click any Yearly/Monthly cell or click any Category cell to view the underlying transactions." Classes="muted" />
+      </StackPanel>
 
       <!-- Yearly Summary -->
       <StackPanel Spacing="10">
         <TextBlock Text="Yearly Summary" Classes="section-title" />
 
         <Border Classes="card" Padding="0" ClipToBounds="True">
-          <DataGrid ItemsSource="{Binding YearlyRows}"
+          <DataGrid Name="YearlyGrid"
+                    ItemsSource="{Binding YearlyRows}"
                     IsReadOnly="True"
                     AutoGenerateColumns="False"
                     FrozenColumnCount="1"
@@ -21,6 +25,7 @@
                     CanUserResizeColumns="True"
                     controls:DataGridSortHelper.DefaultSortMember="Year"
                     controls:DataGridSortHelper.DefaultSortDirection="Descending"
+                    DoubleTapped="OnYearlyGridDoubleTapped"
                     MaxHeight="380"
                     BorderThickness="0">
             <DataGrid.Columns>
@@ -100,12 +105,168 @@
         </Border>
       </StackPanel>
 
+      <!-- Category-Level Pivot (exposes all categories, not just top 8) -->
+      <StackPanel Spacing="10">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+          <TextBlock Grid.Column="0" Text="By Category" Classes="section-title" VerticalAlignment="Center" />
+
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+            <Button Content="All" Classes="pill compact" Classes.active="{Binding IsTypeAll}" Command="{Binding SetCategoryTypeFilterCommand}" CommandParameter="All" />
+            <Button Content="Income" Classes="pill compact" Classes.active="{Binding IsTypeIncome}" Command="{Binding SetCategoryTypeFilterCommand}" CommandParameter="Income" />
+            <Button Content="Fixed" Classes="pill compact" Classes.active="{Binding IsTypeFixed}" Command="{Binding SetCategoryTypeFilterCommand}" CommandParameter="Fixed" />
+            <Button Content="Cyclical" Classes="pill compact" Classes.active="{Binding IsTypeCyclical}" Command="{Binding SetCategoryTypeFilterCommand}" CommandParameter="Cyclical" />
+            <Button Content="Irregular" Classes="pill compact" Classes.active="{Binding IsTypeIrregular}" Command="{Binding SetCategoryTypeFilterCommand}" CommandParameter="Irregular" />
+          </StackPanel>
+
+          <Border Grid.Column="2"
+                  Background="{StaticResource SurfaceBgBrush}"
+                  BorderBrush="{StaticResource BorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="6"
+                  Padding="3"
+                  VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <Button Content="Yearly"
+                      Classes="pill compact"
+                      Classes.active="{Binding IsCategoryPivotYearly}"
+                      BorderThickness="0"
+                      Command="{Binding SetCategoryPivotGranularityCommand}"
+                      CommandParameter="Yearly" />
+              <Button Content="Monthly"
+                      Classes="pill compact"
+                      Classes.active="{Binding IsCategoryPivotMonthly}"
+                      BorderThickness="0"
+                      Command="{Binding SetCategoryPivotGranularityCommand}"
+                      CommandParameter="Monthly" />
+            </StackPanel>
+          </Border>
+        </Grid>
+
+        <Border Classes="card" Padding="0" ClipToBounds="True" IsVisible="{Binding HasCategoryPivotRows}">
+          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <StackPanel>
+              <!-- Header Row -->
+              <Border Background="{StaticResource ElevatedBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,10">
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="Category" Width="210" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                  <TextBlock Text="Avg/m" Width="88" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextAlignment="Right" VerticalAlignment="Center" />
+                  <TextBlock Text="Total" Width="100" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextAlignment="Right" Margin="0,0,8,0" VerticalAlignment="Center" />
+                  <ItemsControl ItemsSource="{Binding CategoryPivotPeriods}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{Binding}" Width="92" Classes="mono" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextAlignment="Right" VerticalAlignment="Center" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+
+              <!-- Category Rows -->
+              <ScrollViewer MaxHeight="380" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding CategoryPivotRows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CategoryPivotRowViewModel">
+                      <Border BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="0,0,0,1" Padding="14,5">
+                        <StackPanel Orientation="Horizontal">
+                          <Grid Width="210" ColumnDefinitions="*,Auto" ColumnSpacing="6" VerticalAlignment="Center">
+                            <Button Grid.Column="0"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Padding="0"
+                                    MinHeight="24"
+                                    HorizontalAlignment="Left"
+                                    Cursor="Hand"
+                                    ToolTip.Tip="Click to view all transactions for this category"
+                                    Command="{Binding $parent[UserControl].((vm:PivotTableViewModel)DataContext).DrillIntoCategoryAllTimeCommand}"
+                                    CommandParameter="{Binding}">
+                              <TextBlock Text="{Binding CategoryName}" FontSize="13" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            </Button>
+                            <Border Grid.Column="1" Classes="badge" Background="{Binding TypeBadgeBg}" VerticalAlignment="Center" Margin="0,0,6,0">
+                              <TextBlock Text="{Binding TypeLabel}" Foreground="{Binding TypeBadgeFg}" FontSize="10" FontWeight="SemiBold" />
+                            </Border>
+                          </Grid>
+
+                          <TextBlock Text="{Binding AvgPerMonthDisplay}" Width="88" Classes="mono muted" FontSize="12.5" TextAlignment="Right" VerticalAlignment="Center" />
+
+                          <TextBlock Text="{Binding TotalDisplay}" Foreground="{Binding TotalBrush}" Width="100" Classes="mono" FontWeight="SemiBold" FontSize="12.5" TextAlignment="Right" Margin="0,0,8,0" VerticalAlignment="Center" />
+
+                          <ItemsControl ItemsSource="{Binding Cells}">
+                            <ItemsControl.ItemsPanel>
+                              <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                              </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="vm:CategoryPivotCellViewModel">
+                                <Panel Width="92">
+                                  <Button Background="Transparent"
+                                          BorderThickness="0"
+                                          Padding="4,2"
+                                          MinHeight="24"
+                                          HorizontalAlignment="Stretch"
+                                          HorizontalContentAlignment="Right"
+                                          IsVisible="{Binding IsClickable}"
+                                          Cursor="Hand"
+                                          Command="{Binding $parent[UserControl].((vm:PivotTableViewModel)DataContext).DrillIntoCategoryCellCommand}"
+                                          CommandParameter="{Binding}">
+                                    <TextBlock Text="{Binding Text}" Foreground="{Binding Brush}" Classes="mono" FontSize="12.5" TextAlignment="Right" />
+                                  </Button>
+                                  <TextBlock Text="{Binding Text}"
+                                             Foreground="{Binding Brush}"
+                                             Classes="mono"
+                                             FontSize="12.5"
+                                             TextAlignment="Right"
+                                             Padding="4,2"
+                                             VerticalAlignment="Center"
+                                             IsVisible="{Binding !IsClickable}" />
+                                </Panel>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+
+              <!-- Pinned Total Row -->
+              <Border Classes="table-total-row" Padding="14,9">
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="Total" Width="210" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
+                  <TextBlock Text="" Width="88" />
+                  <TextBlock Text="{Binding CategoryPivotGrandTotalDisplay}" Foreground="{Binding CategoryPivotGrandTotalBrush}" Width="100" Classes="mono" FontWeight="SemiBold" FontSize="13" TextAlignment="Right" Margin="0,0,8,0" VerticalAlignment="Center" />
+                  <ItemsControl ItemsSource="{Binding CategoryPivotTotalCells}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:CategoryPivotCellViewModel">
+                        <TextBlock Text="{Binding Text}" Foreground="{Binding Brush}" Width="92" Classes="mono" FontWeight="SemiBold" FontSize="12.5" TextAlignment="Right" VerticalAlignment="Center" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+      </StackPanel>
+
       <!-- Monthly Breakdown -->
       <StackPanel Spacing="10">
         <TextBlock Text="Monthly Breakdown" Classes="section-title" />
 
         <Border Classes="card" Padding="0" ClipToBounds="True">
-          <DataGrid ItemsSource="{Binding MonthlyRows}"
+          <DataGrid Name="MonthlyGrid"
+                    ItemsSource="{Binding MonthlyRows}"
                     IsReadOnly="True"
                     AutoGenerateColumns="False"
                     FrozenColumnCount="1"
@@ -113,7 +274,8 @@
                     CanUserResizeColumns="True"
                     controls:DataGridSortHelper.DefaultSortMember="Month"
                     controls:DataGridSortHelper.DefaultSortDirection="Descending"
-                    Height="440"
+                    DoubleTapped="OnMonthlyGridDoubleTapped"
+                    Height="420"
                     BorderThickness="0">
             <DataGrid.Columns>
               <DataGridTemplateColumn Header="Month" SortMemberPath="Month" Width="110">

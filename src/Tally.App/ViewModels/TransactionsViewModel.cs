@@ -261,6 +261,36 @@ public sealed partial class TransactionsViewModel : ViewModelBase
         }
     }
 
+    public void ApplyDrillThroughFilter(
+        string? dateFrom = null,
+        string? dateTo = null,
+        CategoryType? categoryType = null,
+        string? categoryId = null)
+    {
+        // Ensure Categories & Accounts lists are synced before selecting FilterCategory
+        if (Categories.Count == 0 && _finance.Categories.Count > 0)
+        {
+            foreach (var c in _finance.Categories.OrderBy(c => c.SortOrder)) Categories.Add(c);
+        }
+
+        SearchText = string.Empty;
+        DateFrom = dateFrom ?? string.Empty;
+        DateTo = dateTo ?? string.Empty;
+        FilterTransfersOnly = false;
+        FilterAccount = null;
+
+        FilterIncome = categoryType == CategoryType.Income;
+        FilterFixed = categoryType == CategoryType.Fixed;
+        FilterCyclical = categoryType == CategoryType.Cyclical;
+        FilterIrregular = categoryType == CategoryType.Irregular;
+
+        FilterCategory = !string.IsNullOrWhiteSpace(categoryId)
+            ? Categories.FirstOrDefault(c => c.Id == categoryId)
+            : null;
+
+        ApplyFilters();
+    }
+
     [RelayCommand]
     private void OpenAdd()
     {

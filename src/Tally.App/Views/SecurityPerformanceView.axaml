@@ -7,7 +7,7 @@
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
     <StackPanel Spacing="18" Margin="28,24">
       <!-- Header -->
-      <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
         <TextBlock Grid.Column="0" Text="Securities Performance" Classes="page-title" VerticalAlignment="Center" />
         <Button Grid.Column="1"
                 Content="Portfolio TWR"
@@ -16,13 +16,19 @@
                 VerticalAlignment="Center"
                 Command="{Binding TogglePortfolioOverlayCommand}" />
         <Button Grid.Column="2"
+                Content="Trades"
+                Classes="pill"
+                Classes.active="{Binding ShowTradeMarkers}"
+                VerticalAlignment="Center"
+                Command="{Binding ToggleTradeMarkersCommand}" />
+        <Button Grid.Column="3"
                 Content="Benchmarks"
                 Classes="pill"
                 Classes.active="{Binding IncludeBenchmarks}"
                 IsVisible="{Binding HasBenchmarkSecurities}"
                 VerticalAlignment="Center"
                 Command="{Binding ToggleBenchmarksCommand}" />
-        <Button Grid.Column="3"
+        <Button Grid.Column="4"
                 Content="{Binding RefreshButtonText}"
                 Classes="primary"
                 IsEnabled="{Binding !IsRefreshing}"
@@ -52,6 +58,28 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
       </Border>
+
+      <!-- Focus Ticker Selector (select 1 security to view its Buy/Sell trades & Avg Cost reference line) -->
+      <WrapPanel Orientation="Horizontal" IsVisible="{Binding HasMultipleSecurities}">
+        <TextBlock Text="Focus:" Classes="muted" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,4" />
+        <ItemsControl ItemsSource="{Binding FocusOptions}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:FocusTickerOptionViewModel">
+              <Button Content="{Binding Label}"
+                      Classes="pill compact"
+                      Classes.active="{Binding IsSelected}"
+                      Margin="0,0,6,4"
+                      Command="{Binding $parent[UserControl].((vm:SecurityPerformanceViewModel)DataContext).SelectFocusSecurityCommand}"
+                      CommandParameter="{Binding}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </WrapPanel>
 
       <!-- Multi-Series Line Chart with In-Card Legend -->
       <controls:CartesianChartCard Series="{Binding ChartSeries}"

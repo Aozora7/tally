@@ -22,6 +22,9 @@ public partial class PieChartCard : UserControl
     public static readonly StyledProperty<Func<string, ChartTooltipData?>?> SliceTooltipProviderProperty =
         AvaloniaProperty.Register<PieChartCard, Func<string, ChartTooltipData?>?>(nameof(SliceTooltipProvider));
 
+    public static readonly StyledProperty<Action<string>?> SliceClickHandlerProperty =
+        AvaloniaProperty.Register<PieChartCard, Action<string>?>(nameof(SliceClickHandler));
+
     public IEnumerable<ISeries>? Series
     {
         get => GetValue(SeriesProperty);
@@ -46,7 +49,23 @@ public partial class PieChartCard : UserControl
         set => SetValue(SliceTooltipProviderProperty, value);
     }
 
+    public Action<string>? SliceClickHandler
+    {
+        get => GetValue(SliceClickHandlerProperty);
+        set => SetValue(SliceClickHandlerProperty, value);
+    }
+
     private readonly ChartTooltipViewModel _tooltipVm = new();
+
+    static PieChartCard()
+    {
+        SliceClickHandlerProperty.Changed.AddClassHandler<PieChartCard>((card, _) =>
+        {
+            card.Chart.Cursor = card.SliceClickHandler is not null
+                ? new Cursor(StandardCursorType.Hand)
+                : null;
+        });
+    }
 
     public PieChartCard()
     {
@@ -54,6 +73,26 @@ public partial class PieChartCard : UserControl
         TooltipBorder.DataContext = _tooltipVm;
         Chart.PointerMoved += OnChartPointerMoved;
         Chart.PointerExited += OnChartPointerExited;
+        Chart.PointerPressed += OnChartPointerPressed;
+    }
+
+    private void OnChartPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        var handler = SliceClickHandler;
+        if (handler is null) return;
+        if (!e.GetCurrentPoint(Chart).Properties.IsLeftButtonPressed) return;
+
+        var pos = e.GetPosition(Chart);
+        var points = Chart.GetPointsAt(new LvcPointD(pos.X, pos.Y), FindingStrategy.ExactMatch);
+        foreach (var pt in points)
+        {
+            var name = pt.Context.Series.Name;
+            if (!string.IsNullOrEmpty(name))
+            {
+                handler(name);
+                return;
+            }
+        }
     }
 
     private void OnChartPointerMoved(object? sender, PointerEventArgs e)

@@ -41,6 +41,9 @@ public partial class CartesianChartCard : UserControl
     public static readonly StyledProperty<Action<ChartPlotClickInfo>?> PlotClickHandlerProperty =
         AvaloniaProperty.Register<CartesianChartCard, Action<ChartPlotClickInfo>?>(nameof(PlotClickHandler));
 
+    public static readonly StyledProperty<Action<ChartPlotClickInfo>?> PlotDoubleClickHandlerProperty =
+        AvaloniaProperty.Register<CartesianChartCard, Action<ChartPlotClickInfo>?>(nameof(PlotDoubleClickHandler));
+
     public static readonly StyledProperty<bool> IsLoadingProperty =
         AvaloniaProperty.Register<CartesianChartCard, bool>(nameof(IsLoading));
 
@@ -106,6 +109,12 @@ public partial class CartesianChartCard : UserControl
     {
         get => GetValue(PlotClickHandlerProperty);
         set => SetValue(PlotClickHandlerProperty, value);
+    }
+
+    public Action<ChartPlotClickInfo>? PlotDoubleClickHandler
+    {
+        get => GetValue(PlotDoubleClickHandlerProperty);
+        set => SetValue(PlotDoubleClickHandlerProperty, value);
     }
 
     public bool IsLoading
@@ -363,8 +372,9 @@ public partial class CartesianChartCard : UserControl
 
     private void OnChartPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        var handler = PlotClickHandler;
-        if (handler is null) return;
+        var clickHandler = PlotClickHandler;
+        var doubleClickHandler = PlotDoubleClickHandler;
+        if (clickHandler is null && doubleClickHandler is null) return;
         if (!e.GetCurrentPoint(Chart).Properties.IsLeftButtonPressed) return;
 
         var core = Chart.CoreChart;
@@ -417,8 +427,18 @@ public partial class CartesianChartCard : UserControl
             }
         }
 
-        handler(new ChartPlotClickInfo(index, clickedSeriesName));
-        UpdateHoverAndTooltip(pos, e.GetPosition(ChartHost));
+        var info = new ChartPlotClickInfo(index, clickedSeriesName);
+        if (e.ClickCount >= 2 && doubleClickHandler is not null)
+        {
+            doubleClickHandler(info);
+            return;
+        }
+
+        if (clickHandler is not null)
+        {
+            clickHandler(info);
+            UpdateHoverAndTooltip(pos, e.GetPosition(ChartHost));
+        }
     }
 
     private static int GetSeriesValueCount(StackedColumnSeries<double> series) => series.Values?.Count ?? 0;

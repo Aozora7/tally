@@ -68,6 +68,7 @@
                                      HoverStyle="BarHighlight"
                                      TooltipProvider="{Binding MonthlyExpensesTooltipProvider}"
                                      PlotClickHandler="{Binding MonthlyExpensesClickHandler}"
+                                     PlotDoubleClickHandler="{Binding MonthlyExpensesDoubleClickHandler}"
                                      ChartHeight="265" />
       </StackPanel>
 
@@ -84,12 +85,14 @@
                                      HoverStyle="BarHighlight"
                                      TooltipProvider="{Binding YearlyCategoryTooltipProvider}"
                                      PlotClickHandler="{Binding YearlyCategoryClickHandler}"
+                                     PlotDoubleClickHandler="{Binding YearlyCategoryDoubleClickHandler}"
                                      VerticalAlignment="Stretch" />
 
         <controls:PieChartCard Grid.Row="1" Grid.Column="2"
                                Series="{Binding DonutSeries}"
                                LegendItems="{Binding DonutLegend}"
                                SliceTooltipProvider="{Binding DonutTooltipProvider}"
+                               SliceClickHandler="{Binding DonutSliceClickHandler}"
                                VerticalAlignment="Stretch" />
       </Grid>
     </StackPanel>
