@@ -154,6 +154,45 @@ public sealed class NewFeaturesTests : IDisposable
     }
 
     [Fact]
+    public void DailyPortfolioPerformance_FullLiquidationAndReentryIntoNewEtfs_PreservesTwrContinuity()
+    {
+        var oldEtf = new Security { Id = "old", Ticker = "OLD.DE" };
+        var newEtf = new Security { Id = "new", Ticker = "NEW.DE" };
+
+        // Buy 100 @ 100 (= 10,000), grows to 200 (+100%), sell ALL on Dec 29 for 20,000,
+        // pay CGT (reinvest only 18,000) into NEW.DE on Jan 2 @ 100 (180 units), grows 10% to 110.
+        // True cumulative TWR should be: 2.0 * 1.10 - 1 = +120% (with 0% drawdown!)
+        var trades = new List<SecurityTransaction>
+        {
+            new() { Id = "t1", Date = "2024-01-02", Type = SecurityTransactionType.Buy, SecurityId = "old", Units = 100_0000, PricePerUnit = 100_0000, Fees = 0 },
+            new() { Id = "t2", Date = "2024-12-29", Type = SecurityTransactionType.Sell, SecurityId = "old", Units = 100_0000, PricePerUnit = 200_0000, Fees = 0 },
+            new() { Id = "t3", Date = "2025-01-02", Type = SecurityTransactionType.Buy, SecurityId = "new", Units = 180_0000, PricePerUnit = 100_0000, Fees = 0 }
+        };
+
+        var dailyPrices = new List<SecurityPerformancePrice>
+        {
+            new() { SecurityId = "old", Date = "2024-01-02", Price = 100_0000 },
+            new() { SecurityId = "old", Date = "2024-06-15", Price = 150_0000 },
+            new() { SecurityId = "old", Date = "2024-12-27", Price = 200_0000 },
+            new() { SecurityId = "old", Date = "2024-12-29", Price = 200_0000 },
+            new() { SecurityId = "new", Date = "2024-12-30", Price = 99_0000 },  // Cash gap day (0 units held)
+            new() { SecurityId = "new", Date = "2025-01-02", Price = 100_0000 }, // Re-entry day
+            new() { SecurityId = "new", Date = "2025-06-01", Price = 110_0000 }  // +10% after re-entry
+        };
+
+        var result = DailyPortfolioPerformance.Compute(
+            [oldEtf, newEtf],
+            trades,
+            dailyPrices,
+            [],
+            today: new DateOnly(2025, 6, 15));
+
+        Assert.True(result.HasDailyData);
+        Assert.InRange(result.DailyPoints[^1].Twr, 1.199, 1.201); // Exact +120% TWR
+        Assert.InRange(result.MaxDrawdown, -0.001, 0.0);          // Zero phantom drawdown!
+    }
+
+    [Fact]
     public void SecurityRiskAnalytics_ComputesVolatility_Drawdown_And_Correlation()
     {
         var dates = Enumerable.Range(0, 20).Select(i => new DateOnly(2025, 1, 1).AddDays(i).ToString("yyyy-MM-dd")).ToList();

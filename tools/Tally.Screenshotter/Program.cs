@@ -507,6 +507,29 @@ internal static class Program
                 SaveShot(priceModal, "Modal_PriceCache.png");
                 priceModal.Close();
             }
+
+            if (ShouldCapture("Audit_AllClear"))
+            {
+                var finance = sp.GetRequiredService<FinanceStore>();
+                var securities = sp.GetRequiredService<SecuritiesStore>();
+                var cleanState = new ExportedState
+                {
+                    Version = 3,
+                    ExportedAt = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ"),
+                    Accounts = finance.Accounts.ToList(),
+                    Categories = finance.Categories.ToList(),
+                    Transactions = finance.Transactions.Take(5).ToList(),
+                    TriageTransactions = [],
+                    Rules = [],
+                    Securities = [],
+                    SecurityTransactions = []
+                };
+                finance.LoadFromState(cleanState);
+                securities.LoadFromState(cleanState);
+                nav.NavigateTo(NavRoute.Audit);
+                await WaitRenderAsync(300);
+                SaveShot(win, "Audit_AllClear.png");
+            }
         }
 
         private static async Task WaitRenderAsync(int ms)

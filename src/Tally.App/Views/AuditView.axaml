@@ -88,86 +88,93 @@
       <Button Grid.Column="3" Content="Clear" Classes="subtle compact" Command="{Binding ClearFiltersCommand}" VerticalAlignment="Center" />
     </Grid>
 
-    <!-- All Clear State -->
-    <Border Classes="card" Padding="36" IsVisible="{Binding IsAllClear}">
-      <StackPanel Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
-        <TextBlock Text="All audit checks passed!" FontSize="18" FontWeight="SemiBold" Foreground="#52C478" HorizontalAlignment="Center" />
-        <TextBlock Text="No orphaned references, duplicates, uncategorized transactions, shadowed rules, or price gaps were found." Classes="muted" HorizontalAlignment="Center" />
-      </StackPanel>
-    </Border>
+    <!-- Content Area (single last child of DockPanel so both states stretch full width & height) -->
+    <Panel>
+      <!-- All Clear State -->
+      <Border Classes="card" Padding="36" IsVisible="{Binding IsAllClear}">
+        <StackPanel Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <TextBlock Text="All audit checks passed!" FontSize="18" FontWeight="SemiBold" Foreground="#52C478" HorizontalAlignment="Center" />
+          <TextBlock Text="No orphaned references, duplicates, uncategorized transactions, shadowed rules, or price gaps were found."
+                     Classes="muted"
+                     TextAlignment="Center"
+                     TextWrapping="Wrap"
+                     HorizontalAlignment="Center" />
+        </StackPanel>
+      </Border>
 
-    <!-- Issues Table -->
-    <Border Classes="card" Padding="0" ClipToBounds="True" IsVisible="{Binding !IsAllClear}">
-      <DataGrid ItemsSource="{Binding Rows}"
-                IsReadOnly="True"
-                AutoGenerateColumns="False"
-                CanUserSortColumns="True"
-                CanUserResizeColumns="True"
-                controls:DataGridSortHelper.DefaultSortMember="SeverityRank"
-                controls:DataGridSortHelper.DefaultSortDirection="Ascending"
-                BorderThickness="0">
-        <DataGrid.Columns>
-          <DataGridTemplateColumn Header="Severity" SortMemberPath="SeverityRank" Width="105">
-            <DataGridTemplateColumn.CellTemplate>
-              <DataTemplate x:DataType="vm:AuditIssueRowViewModel">
-                <Border Classes="badge" Background="{Binding SeverityBg}" HorizontalAlignment="Left" VerticalAlignment="Center">
-                  <TextBlock Text="{Binding SeverityLabel}" Foreground="{Binding SeverityFg}" FontSize="11" FontWeight="SemiBold" />
-                </Border>
-              </DataTemplate>
-            </DataGridTemplateColumn.CellTemplate>
-          </DataGridTemplateColumn>
-          <DataGridTextColumn Header="Check" Binding="{Binding CategoryLabel}" SortMemberPath="CategoryLabel" Width="130" />
-          <DataGridTemplateColumn Header="Date" SortMemberPath="DateDisplay" Width="115">
-            <DataGridTemplateColumn.CellTemplate>
-              <DataTemplate x:DataType="vm:AuditIssueRowViewModel">
-                <TextBlock Text="{Binding DateDisplay}" Classes="mono muted" VerticalAlignment="Center" />
-              </DataTemplate>
-            </DataGridTemplateColumn.CellTemplate>
-          </DataGridTemplateColumn>
-          <DataGridTemplateColumn Header="Issue" SortMemberPath="Title" Width="*">
-            <DataGridTemplateColumn.CellTemplate>
-              <DataTemplate x:DataType="vm:AuditIssueRowViewModel">
-                <StackPanel Spacing="2" VerticalAlignment="Center" Margin="0,4">
-                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Text="{Binding Detail}" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-              </DataTemplate>
-            </DataGridTemplateColumn.CellTemplate>
-          </DataGridTemplateColumn>
-          <DataGridTemplateColumn SortMemberPath="AmountSortKey" Width="120">
-            <DataGridTemplateColumn.Header>
-              <TextBlock Text="Amount" HorizontalAlignment="Right" />
-            </DataGridTemplateColumn.Header>
-            <DataGridTemplateColumn.CellTemplate>
-              <DataTemplate x:DataType="vm:AuditIssueRowViewModel">
-                <TextBlock Text="{Binding AmountDisplay}"
-                           Foreground="{Binding AmountBrush}"
-                           Classes="mono"
-                           HorizontalAlignment="Right"
-                           VerticalAlignment="Center" />
-              </DataTemplate>
-            </DataGridTemplateColumn.CellTemplate>
-          </DataGridTemplateColumn>
-          <DataGridTemplateColumn Header="Action" Width="155" CanUserSort="False">
-            <DataGridTemplateColumn.CellTemplate>
-              <DataTemplate x:DataType="vm:AuditIssueRowViewModel">
-                <Panel VerticalAlignment="Center" IsVisible="{Binding HasAction}">
-                  <Button Content="{Binding ActionLabel}"
-                          Classes="danger-subtle compact"
-                          IsVisible="{Binding IsDangerAction}"
-                          Command="{Binding $parent[UserControl].((vm:AuditViewModel)DataContext).ExecuteIssueActionCommand}"
-                          CommandParameter="{Binding}" />
-                  <Button Content="{Binding ActionLabel}"
-                          Classes="subtle compact"
-                          IsVisible="{Binding !IsDangerAction}"
-                          Command="{Binding $parent[UserControl].((vm:AuditViewModel)DataContext).ExecuteIssueActionCommand}"
-                          CommandParameter="{Binding}" />
-                </Panel>
-              </DataTemplate>
-            </DataGridTemplateColumn.CellTemplate>
-          </DataGridTemplateColumn>
-        </DataGrid.Columns>
-      </DataGrid>
-    </Border>
+      <!-- Issues Table -->
+      <Border Classes="card" Padding="0" ClipToBounds="True" IsVisible="{Binding !IsAllClear}">
+        <DataGrid ItemsSource="{Binding Rows}"
+                  IsReadOnly="True"
+                  AutoGenerateColumns="False"
+                  CanUserSortColumns="True"
+                  CanUserResizeColumns="True"
+                  controls:DataGridSortHelper.DefaultSortMember="SeverityRank"
+                  controls:DataGridSortHelper.DefaultSortDirection="Ascending"
+                  BorderThickness="0">
+          <DataGrid.Columns>
+            <DataGridTemplateColumn Header="Severity" SortMemberPath="SeverityRank" Width="105">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate x:DataType="vm:AuditIssueRowViewModel">
+                  <Border Classes="badge" Background="{Binding SeverityBg}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding SeverityLabel}" Foreground="{Binding SeverityFg}" FontSize="11" FontWeight="SemiBold" />
+                  </Border>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="Check" Binding="{Binding CategoryLabel}" SortMemberPath="CategoryLabel" Width="130" />
+            <DataGridTemplateColumn Header="Date" SortMemberPath="DateDisplay" Width="115">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate x:DataType="vm:AuditIssueRowViewModel">
+                  <TextBlock Text="{Binding DateDisplay}" Classes="mono muted" VerticalAlignment="Center" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn Header="Issue" SortMemberPath="Title" Width="*">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate x:DataType="vm:AuditIssueRowViewModel">
+                  <StackPanel Spacing="2" VerticalAlignment="Center" Margin="0,4">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Detail}" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn SortMemberPath="AmountSortKey" Width="120">
+              <DataGridTemplateColumn.Header>
+                <TextBlock Text="Amount" HorizontalAlignment="Right" />
+              </DataGridTemplateColumn.Header>
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate x:DataType="vm:AuditIssueRowViewModel">
+                  <TextBlock Text="{Binding AmountDisplay}"
+                             Foreground="{Binding AmountBrush}"
+                             Classes="mono"
+                             HorizontalAlignment="Right"
+                             VerticalAlignment="Center" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn Header="Action" Width="155" CanUserSort="False">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate x:DataType="vm:AuditIssueRowViewModel">
+                  <Panel VerticalAlignment="Center" IsVisible="{Binding HasAction}">
+                    <Button Content="{Binding ActionLabel}"
+                            Classes="danger-subtle compact"
+                            IsVisible="{Binding IsDangerAction}"
+                            Command="{Binding $parent[UserControl].((vm:AuditViewModel)DataContext).ExecuteIssueActionCommand}"
+                            CommandParameter="{Binding}" />
+                    <Button Content="{Binding ActionLabel}"
+                            Classes="subtle compact"
+                            IsVisible="{Binding !IsDangerAction}"
+                            Command="{Binding $parent[UserControl].((vm:AuditViewModel)DataContext).ExecuteIssueActionCommand}"
+                            CommandParameter="{Binding}" />
+                  </Panel>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+          </DataGrid.Columns>
+        </DataGrid>
+      </Border>
+    </Panel>
   </DockPanel>
 </UserControl>

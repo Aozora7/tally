@@ -189,6 +189,7 @@ public static class DailyPortfolioPerformance
         var timeline = dateSet.ToList();
         var unitsBySec = new Dictionary<string, long>(StringComparer.Ordinal);
         var lastTradePrice = new Dictionary<string, long>(StringComparer.Ordinal);
+        var lastKnownMonthlyPrice = new Dictionary<string, long>(StringComparer.Ordinal);
         long cumulativeCostBasis = 0;
         int txnIdx = 0;
 
@@ -249,6 +250,11 @@ public static class DailyPortfolioPerformance
                 else if (monthlyMap.TryGetValue($"{secId}_{ym}", out var mp))
                 {
                     price = mp;
+                    lastKnownMonthlyPrice[secId] = mp;
+                }
+                else if (lastKnownMonthlyPrice.TryGetValue(secId, out var prevMp))
+                {
+                    price = prevMp;
                 }
                 else if (lastTradePrice.TryGetValue(secId, out var tp))
                 {
@@ -258,7 +264,45 @@ public static class DailyPortfolioPerformance
                 totalValue += SecuritiesMath.HoldingValueCents(units, price);
             }
 
-            if (!hasHoldings) continue;
+            if (!hasHoldings)
+            {
+                // Full liquidation: realize the final exit return between yesterday's value and sale proceeds,
+                // then reset prevTotalValue to 0 so a later re-entry into new ETFs never causes a phantom drop.
+                if (hasStarted && prevTotalValue > 0)
+                {
+                    double exitReturn = (0.0 - prevTotalValue - dayCf) / prevTotalValue;
+                    if (exitReturn > -0.95 && exitReturn < 5.0)
+                    {
+                        cumulativeTwr *= (1.0 + exitReturn);
+                    }
+
+                    double exitIdx = cumulativeTwr;
+                    if (exitIdx >= peakIdx)
+                    {
+                        if (inMaxDdRecoverySearch && maxDdRecoveryDate is null)
+                        {
+                            maxDdRecoveryDate = date;
+                            inMaxDdRecoverySearch = false;
+                        }
+                        peakIdx = exitIdx;
+                        runningPeakDate = date;
+                    }
+
+                    double exitDd = peakIdx > 0 ? (exitIdx - peakIdx) / peakIdx : 0.0;
+                    if (exitDd < maxDrawdown)
+                    {
+                        maxDrawdown = exitDd;
+                        maxDdPeakDate = runningPeakDate;
+                        maxDdTroughDate = date;
+                        maxDdRecoveryDate = null;
+                        inMaxDdRecoverySearch = true;
+                    }
+
+                    dailyPoints.Add(new DailyPortfolioPoint(date, 0L, cumulativeCostBasis, cumulativeTwr - 1.0, exitDd));
+                    prevTotalValue = 0;
+                }
+                continue;
+            }
 
             if (!hasStarted)
             {
@@ -269,9 +313,12 @@ public static class DailyPortfolioPerformance
                 continue;
             }
 
-            // Exact daily cash-flow-adjusted return:
-            // Treat cash flows as occurring at start of day if buying into an empty/small base, or midpoint (Modified Dietz for 1 day)
-            double denom = prevTotalValue + 0.5 * dayCf;
+            // Daily cash-flow-adjusted return:
+            // - Net buy (including re-entry from prevTotalValue == 0): capital at risk = prevTotalValue + dayCf
+            // - Net sell: capital at risk = prevTotalValue (prevents midpoint denominator collapse on large withdrawals)
+            double denom = dayCf >= 0
+                ? prevTotalValue + dayCf
+                : prevTotalValue;
             if (denom > 0)
             {
                 double dayReturn = (totalValue - prevTotalValue - dayCf) / denom;
