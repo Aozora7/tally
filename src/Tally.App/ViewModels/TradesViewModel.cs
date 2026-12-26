@@ -59,11 +59,15 @@ public sealed partial class TradesViewModel : ViewModelBase
 
     public ObservableCollection<TradeRowViewModel> Rows { get; } = [];
     public ObservableCollection<Security> Securities { get; } = [];
+    public ObservableCollection<FilterOption> FilterSecurityOptions { get; } = [];
     public IReadOnlyList<SecurityTransactionType> TradeTypes { get; } =
         [SecurityTransactionType.Buy, SecurityTransactionType.Sell];
 
+    private static readonly FilterOption AllSecuritiesOption = new(null, "All Securities");
+    private bool _suppressFilterRefresh;
+
     [ObservableProperty] private string _searchText = string.Empty;
-    [ObservableProperty] private Security? _filterSecurity;
+    [ObservableProperty] private FilterOption? _filterSecurity = AllSecuritiesOption;
     [ObservableProperty] private string _filterType = "All"; // All | Buy | Sell
 
     public bool IsFilterAll => FilterType == "All";
@@ -82,8 +86,15 @@ public sealed partial class TradesViewModel : ViewModelBase
     [ObservableProperty] private string _editorFees = "0";
     [ObservableProperty] private string? _editorError;
 
-    partial void OnSearchTextChanged(string value) => ApplyFilters();
-    partial void OnFilterSecurityChanged(Security? value) => ApplyFilters();
+    partial void OnSearchTextChanged(string value)
+    {
+        if (!_suppressFilterRefresh) ApplyFilters();
+    }
+
+    partial void OnFilterSecurityChanged(FilterOption? value)
+    {
+        if (!_suppressFilterRefresh) ApplyFilters();
+    }
 
     public TradesViewModel(
         SecuritiesStore store,
@@ -115,32 +126,76 @@ public sealed partial class TradesViewModel : ViewModelBase
 
     public void FilterBySecurityId(string securityId)
     {
-        SearchText = string.Empty;
-        SetTypeFilter("All");
-        FilterSecurity = Securities.FirstOrDefault(s => s.Id == securityId);
+        if (FilterSecurityOptions.Count == 0)
+            SyncCollections();
+
+        _suppressFilterRefresh = true;
+        try
+        {
+            SearchText = string.Empty;
+            FilterType = "All";
+            OnPropertyChanged(nameof(IsFilterAll));
+            OnPropertyChanged(nameof(IsFilterBuy));
+            OnPropertyChanged(nameof(IsFilterSell));
+            FilterSecurity = FilterSecurityOptions.FirstOrDefault(o => o.Id == securityId) ?? AllSecuritiesOption;
+        }
+        finally
+        {
+            _suppressFilterRefresh = false;
+        }
         ApplyFilters();
     }
 
     [RelayCommand]
     private void ClearFilters()
     {
-        SearchText = string.Empty;
-        FilterSecurity = null;
-        SetTypeFilter("All");
+        _suppressFilterRefresh = true;
+        try
+        {
+            SearchText = string.Empty;
+            FilterSecurity = AllSecuritiesOption;
+            FilterType = "All";
+            OnPropertyChanged(nameof(IsFilterAll));
+            OnPropertyChanged(nameof(IsFilterBuy));
+            OnPropertyChanged(nameof(IsFilterSell));
+        }
+        finally
+        {
+            _suppressFilterRefresh = false;
+        }
+        ApplyFilters();
     }
 
     private void Refresh()
     {
         Dispatcher.UIThread.Post(() =>
         {
+            SyncCollections();
+            ApplyFilters();
+        });
+    }
+
+    private void SyncCollections()
+    {
+        _suppressFilterRefresh = true;
+        try
+        {
             var selSecId = FilterSecurity?.Id;
             Securities.Clear();
             foreach (var s in _store.Securities.OrderBy(s => s.Ticker, StringComparer.OrdinalIgnoreCase))
                 Securities.Add(s);
-            FilterSecurity = Securities.FirstOrDefault(s => s.Id == selSecId);
 
-            ApplyFilters();
-        });
+            FilterSecurityOptions.Clear();
+            FilterSecurityOptions.Add(AllSecuritiesOption);
+            foreach (var s in Securities)
+                FilterSecurityOptions.Add(new FilterOption(s.Id, s.Ticker));
+
+            FilterSecurity = FilterSecurityOptions.FirstOrDefault(o => o.Id == selSecId) ?? AllSecuritiesOption;
+        }
+        finally
+        {
+            _suppressFilterRefresh = false;
+        }
     }
 
     private void ApplyFilters()
@@ -153,7 +208,7 @@ public sealed partial class TradesViewModel : ViewModelBase
         Rows.Clear();
         foreach (var t in _store.SecurityTransactions.OrderByDescending(x => x.Date, StringComparer.Ordinal))
         {
-            if (FilterSecurity is not null && t.SecurityId != FilterSecurity.Id) continue;
+            if (FilterSecurity?.Id is not null && t.SecurityId != FilterSecurity.Id) continue;
             if (FilterType == "Buy" && t.Type != SecurityTransactionType.Buy) continue;
             if (FilterType == "Sell" && t.Type != SecurityTransactionType.Sell) continue;
 

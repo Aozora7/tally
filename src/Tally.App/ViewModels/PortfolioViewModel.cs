@@ -22,7 +22,6 @@ public sealed class YearlyPortfolioRowViewModel
     public long NetChangeCents { get; }
     public long ContributionsCents { get; }
     public long GainCents { get; }
-    public double DeployedSortKey { get; }
     public string YearDisplay { get; }
     public string StartingValueDisplay { get; }
     public string NetChangeDisplay { get; }
@@ -31,8 +30,6 @@ public sealed class YearlyPortfolioRowViewModel
     public IBrush ContributionsBrush { get; }
     public string GainDisplay { get; }
     public IBrush GainBrush { get; }
-    public string DeployedDisplay { get; }
-    public IBrush DeployedBrush { get; }
     public FontWeight ValueFontWeight { get; }
     public bool IsTotalRow { get; }
 
@@ -42,7 +39,6 @@ public sealed class YearlyPortfolioRowViewModel
         long netChangeCents,
         long contributionsCents,
         long gainCents,
-        double deployedSortKey,
         string yearDisplay,
         string startingValueDisplay,
         string netChangeDisplay,
@@ -51,8 +47,6 @@ public sealed class YearlyPortfolioRowViewModel
         IBrush contributionsBrush,
         string gainDisplay,
         IBrush gainBrush,
-        string deployedDisplay,
-        IBrush deployedBrush,
         bool isTotalRow = false)
     {
         Year = year;
@@ -60,7 +54,6 @@ public sealed class YearlyPortfolioRowViewModel
         NetChangeCents = netChangeCents;
         ContributionsCents = contributionsCents;
         GainCents = gainCents;
-        DeployedSortKey = deployedSortKey;
         YearDisplay = yearDisplay;
         StartingValueDisplay = startingValueDisplay;
         NetChangeDisplay = netChangeDisplay;
@@ -69,8 +62,6 @@ public sealed class YearlyPortfolioRowViewModel
         ContributionsBrush = contributionsBrush;
         GainDisplay = gainDisplay;
         GainBrush = gainBrush;
-        DeployedDisplay = deployedDisplay;
-        DeployedBrush = deployedBrush;
         ValueFontWeight = isTotalRow ? FontWeight.SemiBold : FontWeight.Normal;
         IsTotalRow = isTotalRow;
     }
@@ -216,7 +207,7 @@ public sealed partial class PortfolioViewModel : ViewModelBase
     [ObservableProperty] private bool _isLoading;
     [ObservableProperty] private string _fetchButtonText = "Refresh Prices";
 
-    // Expense Coverage & Savings Deployment (Portfolio-only vs banking expenses)
+    // Expense Coverage (Portfolio-only vs banking expenses)
     [ObservableProperty] private double _selectedSwrRate = 0.04;
     [ObservableProperty] private bool _hasExpenseCoverage;
     [ObservableProperty] private string _yearsInvestedDisplay = "—";
@@ -224,8 +215,6 @@ public sealed partial class PortfolioViewModel : ViewModelBase
     [ObservableProperty] private string _swrHeaderLabel = "SWR MONTHLY (4.0%)";
     [ObservableProperty] private string _swrMonthlyDisplay = "$0";
     [ObservableProperty] private string _swrCoverageSubDisplay = string.Empty;
-    [ObservableProperty] private string _savingsDeployedDisplay = "—";
-    [ObservableProperty] private string _savingsDeployedSubDisplay = string.Empty;
 
     public bool IsSwr30 => Math.Abs(SelectedSwrRate - 0.03) < 0.001;
     public bool IsSwr35 => Math.Abs(SelectedSwrRate - 0.035) < 0.001;
@@ -438,7 +427,7 @@ public sealed partial class PortfolioViewModel : ViewModelBase
             var pos = PositionAnalytics.Compute(securities, trades, monthlyCache, dailyPrices, intradayPrices);
             var dailyPerf = DailyPortfolioPerformance.Compute(securities, trades, dailyPrices, monthlyCache);
             long currentVal = pos.ActivePositions.Count > 0 ? pos.TotalCurrentValueCents : perf.CurrentValueCents;
-            var coverage = PortfolioCoverageAnalytics.Compute(currentVal, perf.YearlySummary, bankTxns, categories);
+            var coverage = PortfolioCoverageAnalytics.Compute(currentVal, bankTxns, categories);
             var snapshot = new PortfolioSnapshot(perf, pos, dailyPerf, coverage, currency, privacy);
 
             Dispatcher.UIThread.Post(() =>
@@ -551,11 +540,11 @@ public sealed partial class PortfolioViewModel : ViewModelBase
         // Chart 3: Portfolio Value Over Time (Line + Area, synced to Daily/Weekly/Monthly)
         BuildValueChart(perf, dailyPerf, currency, privacy, blueBrush, greenBrush, lossBrush);
 
-        // Expense Coverage & Savings Deployment card
+        // Expense Coverage card
         ApplyCoverageMetrics(snapshot);
 
         // Yearly Summary Table
-        BuildYearlySummaryTable(perf, snapshot.Coverage, currency, privacy, greenBrush, redBrush, blueBrush, neutralBrush);
+        BuildYearlySummaryTable(perf, currency, privacy, greenBrush, redBrush, blueBrush, neutralBrush);
 
         // Current Holdings Table (with avg cost, cost basis, unrealized P&L)
         BuildHoldingsTable(pos, perf, currency, privacy, greenBrush, redBrush, neutralBrush);
@@ -960,18 +949,10 @@ public sealed partial class PortfolioViewModel : ViewModelBase
         if (fixedPct.HasValue)
             covParts.Add($"{CurrencyFormatter.FormatPercent(fixedPct.Value, signed: false, decimals: 0)} of fixed");
         SwrCoverageSubDisplay = string.Join(" · ", covParts);
-
-        SavingsDeployedDisplay = cov.OverallSavingsDeployedPct.HasValue
-            ? CurrencyFormatter.FormatPercent(cov.OverallSavingsDeployedPct.Value, signed: false, decimals: 1)
-            : "—";
-        SavingsDeployedSubDisplay = cov.TotalBankingNetCashflowCents > 0
-            ? $"{CurrencyFormatter.FormatCents(cov.TotalPortfolioContributionsCents, currency, true, privacy)} of {CurrencyFormatter.FormatCents(cov.TotalBankingNetCashflowCents, currency, true, privacy)} cashflow"
-            : "No overlapping positive cashflow years";
     }
 
     private void BuildYearlySummaryTable(
         PortfolioPerformanceResult perf,
-        PortfolioCoverageResult coverage,
         string currency,
         bool privacy,
         IBrush greenBrush,
@@ -979,26 +960,18 @@ public sealed partial class PortfolioViewModel : ViewModelBase
         IBrush blueBrush,
         IBrush neutralBrush)
     {
-        var mutedBrush = ChartHelpers.ParseBrush("#6E7075");
         YearlySummaryRows.Clear();
         YearlySummaryTotal = null;
         if (perf.YearlySummary.Count == 0) return;
 
         foreach (var r in perf.YearlySummary.Reverse())
         {
-            double? dep = coverage.DeploymentByYear.TryGetValue(r.Year, out var d) ? d : null;
-            string depDisp = dep.HasValue
-                ? CurrencyFormatter.FormatPercent(dep.Value, signed: false, decimals: 1)
-                : "—";
-            var depBrush = dep.HasValue ? blueBrush : mutedBrush;
-
             YearlySummaryRows.Add(new YearlyPortfolioRowViewModel(
                 r.Year,
                 r.StartingValueCents,
                 r.NetChangeCents,
                 r.ContributionsCents,
                 r.GainCents,
-                dep ?? double.NegativeInfinity,
                 r.Year.ToString(),
                 CurrencyFormatter.FormatCents(r.StartingValueCents, currency, false, privacy),
                 CurrencyFormatter.FormatCents(r.NetChangeCents, currency, false, privacy),
@@ -1006,17 +979,12 @@ public sealed partial class PortfolioViewModel : ViewModelBase
                 CurrencyFormatter.FormatCents(r.ContributionsCents, currency, false, privacy),
                 r.ContributionsCents > 0 ? blueBrush : r.ContributionsCents < 0 ? redBrush : neutralBrush,
                 CurrencyFormatter.FormatCents(r.GainCents, currency, false, privacy),
-                r.GainCents > 0 ? greenBrush : r.GainCents < 0 ? redBrush : neutralBrush,
-                depDisp,
-                depBrush));
+                r.GainCents > 0 ? greenBrush : r.GainCents < 0 ? redBrush : neutralBrush));
         }
 
         long totalNetChange = perf.YearlySummary.Sum(r => r.NetChangeCents);
         long totalContributions = perf.YearlySummary.Sum(r => r.ContributionsCents);
         long totalGain = perf.YearlySummary.Sum(r => r.GainCents);
-        string totalDepDisp = coverage.OverallSavingsDeployedPct.HasValue
-            ? CurrencyFormatter.FormatPercent(coverage.OverallSavingsDeployedPct.Value, signed: false, decimals: 1)
-            : "—";
 
         YearlySummaryTotal = new YearlyPortfolioRowViewModel(
             0,
@@ -1024,7 +992,6 @@ public sealed partial class PortfolioViewModel : ViewModelBase
             totalNetChange,
             totalContributions,
             totalGain,
-            coverage.OverallSavingsDeployedPct ?? 0.0,
             "Total",
             "—",
             CurrencyFormatter.FormatCents(totalNetChange, currency, false, privacy),
@@ -1033,8 +1000,6 @@ public sealed partial class PortfolioViewModel : ViewModelBase
             totalContributions > 0 ? blueBrush : totalContributions < 0 ? redBrush : neutralBrush,
             CurrencyFormatter.FormatCents(totalGain, currency, false, privacy),
             totalGain > 0 ? greenBrush : totalGain < 0 ? redBrush : neutralBrush,
-            totalDepDisp,
-            coverage.OverallSavingsDeployedPct.HasValue ? blueBrush : mutedBrush,
             isTotalRow: true);
     }
 

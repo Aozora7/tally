@@ -33,17 +33,17 @@
         <Button Content="Irregular" Classes="pill" Classes.active="{Binding FilterIrregular}" Command="{Binding ToggleTypeFilterCommand}" CommandParameter="Irregular" Margin="0,0,8,6" />
       </WrapPanel>
       <WrapPanel Orientation="Horizontal">
-        <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding FilterCategory}" PlaceholderText="All Categories" Width="170" Margin="0,0,8,6">
+        <ComboBox ItemsSource="{Binding FilterCategoryOptions}" SelectedItem="{Binding FilterCategory}" PlaceholderText="All Categories" Width="170" Margin="0,0,8,6">
           <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="models:Category">
-              <TextBlock Text="{Binding Name}" />
+            <DataTemplate x:DataType="vm:FilterOption">
+              <TextBlock Text="{Binding Label}" />
             </DataTemplate>
           </ComboBox.ItemTemplate>
         </ComboBox>
-        <ComboBox ItemsSource="{Binding Accounts}" SelectedItem="{Binding FilterAccount}" PlaceholderText="All Accounts" Width="170" Margin="0,0,8,6">
+        <ComboBox ItemsSource="{Binding FilterAccountOptions}" SelectedItem="{Binding FilterAccount}" PlaceholderText="All Accounts" Width="170" Margin="0,0,8,6">
           <ComboBox.ItemTemplate>
-            <DataTemplate x:DataType="models:Account">
-              <TextBlock Text="{Binding Name}" />
+            <DataTemplate x:DataType="vm:FilterOption">
+              <TextBlock Text="{Binding Label}" />
             </DataTemplate>
           </ComboBox.ItemTemplate>
         </ComboBox>

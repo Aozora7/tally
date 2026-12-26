@@ -10,11 +10,7 @@ public sealed record PortfolioCoverageResult(
     long TrailingAnnualFixedCents,
     long TrailingMonthlyFixedCents,
     double? YearsOfExpensesInvested,
-    double? YearsOfFixedExpensesInvested,
-    long TotalBankingNetCashflowCents,
-    long TotalPortfolioContributionsCents,
-    double? OverallSavingsDeployedPct,
-    IReadOnlyDictionary<int, double?> DeploymentByYear)
+    double? YearsOfFixedExpensesInvested)
 {
     public long ComputeSwrMonthlyCents(long portfolioValueCents, double swrRate) =>
         (long)Math.Round(portfolioValueCents * swrRate / 12.0, MidpointRounding.AwayFromZero);
@@ -34,7 +30,6 @@ public static class PortfolioCoverageAnalytics
 {
     public static PortfolioCoverageResult Compute(
         long currentPortfolioValueCents,
-        IReadOnlyList<YearlyPortfolioSummaryRow> yearlyPortfolioSummary,
         IEnumerable<Transaction> bankTransactions,
         IEnumerable<Category> categories)
     {
@@ -42,7 +37,6 @@ public static class PortfolioCoverageAnalytics
         var cats = categories as IReadOnlyList<Category> ?? categories.ToList();
 
         var monthly = PivotTableCalculator.ComputeMonthlyPivotTable(txns, cats);
-        var yearly = PivotTableCalculator.ComputeYearlyPivotTable(txns, cats);
 
         // Use trailing up-to-12 months for current spending pace (annualized if fewer than 12 months exist)
         var trailing = monthly.Count > 12 ? monthly.GetRange(monthly.Count - 12, 12) : monthly;
@@ -81,45 +75,6 @@ public static class PortfolioCoverageAnalytics
             ? (double)currentPortfolioValueCents / trailingAnnualFixed
             : null;
 
-        // Yearly Savings Deployment: compare each year's Portfolio Contributions against Banking Net Cashflow
-        var cashflowByYear = new Dictionary<int, long>();
-        foreach (var y in yearly)
-        {
-            if (int.TryParse(y.Year, out int yr))
-            {
-                cashflowByYear[yr] = y.TotalCents;
-            }
-        }
-
-        var deploymentByYear = new Dictionary<int, double?>();
-        long overlapNetCashflow = 0;
-        long overlapContributions = 0;
-
-        foreach (var row in yearlyPortfolioSummary)
-        {
-            if (cashflowByYear.TryGetValue(row.Year, out var netCf))
-            {
-                if (netCf > 0)
-                {
-                    deploymentByYear[row.Year] = (double)row.ContributionsCents / netCf;
-                    overlapNetCashflow += netCf;
-                    overlapContributions += row.ContributionsCents;
-                }
-                else
-                {
-                    deploymentByYear[row.Year] = null;
-                }
-            }
-            else
-            {
-                deploymentByYear[row.Year] = null;
-            }
-        }
-
-        double? overallDeployment = overlapNetCashflow > 0
-            ? (double)overlapContributions / overlapNetCashflow
-            : null;
-
         return new PortfolioCoverageResult(
             hasExpenseData,
             monthsUsed,
@@ -128,10 +83,6 @@ public static class PortfolioCoverageAnalytics
             trailingAnnualFixed,
             trailingMonthlyFixed,
             yearsInvested,
-            yearsFixedInvested,
-            overlapNetCashflow,
-            overlapContributions,
-            overallDeployment,
-            deploymentByYear);
+            yearsFixedInvested);
     }
 }

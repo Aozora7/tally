@@ -133,10 +133,10 @@
                                      ChartHeight="260" />
       </StackPanel>
 
-      <!-- Expense Coverage & Savings Deployment (only shown when banking expenses exist) -->
+      <!-- Expense Coverage (only shown when banking expenses exist) -->
       <StackPanel Spacing="10" IsVisible="{Binding HasExpenseCoverage}">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-          <TextBlock Grid.Column="0" Text="Expense Coverage &amp; Savings Deployment" Classes="section-title" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="0" Text="Expense Coverage" Classes="section-title" VerticalAlignment="Center" />
           <Border Grid.Column="1"
                   Background="{StaticResource SurfaceBgBrush}"
                   BorderBrush="{StaticResource BorderBrush}"
@@ -152,7 +152,7 @@
           </Border>
         </Grid>
 
-        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="14">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
           <Border Grid.Column="0" Classes="kpi-card">
             <StackPanel Spacing="4">
               <TextBlock Text="YEARS OF EXPENSES INVESTED" Classes="kpi-label" />
@@ -166,14 +166,6 @@
               <TextBlock Text="{Binding SwrHeaderLabel}" Classes="kpi-label" />
               <TextBlock Text="{Binding SwrMonthlyDisplay}" Classes="kpi-value" Foreground="{StaticResource IncomeBrush}" />
               <TextBlock Text="{Binding SwrCoverageSubDisplay}" Classes="mono muted" FontSize="12" TextTrimming="CharacterEllipsis" />
-            </StackPanel>
-          </Border>
-
-          <Border Grid.Column="2" Classes="kpi-card">
-            <StackPanel Spacing="4">
-              <TextBlock Text="SAVINGS DEPLOYED" Classes="kpi-label" />
-              <TextBlock Text="{Binding SavingsDeployedDisplay}" Classes="kpi-value" />
-              <TextBlock Text="{Binding SavingsDeployedSubDisplay}" Classes="mono muted" FontSize="12" TextTrimming="CharacterEllipsis" />
             </StackPanel>
           </Border>
         </Grid>
@@ -239,28 +231,17 @@
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn SortMemberPath="DeployedSortKey" Width="110">
-                  <DataGridTemplateColumn.Header>
-                    <TextBlock Text="Deployed" HorizontalAlignment="Right" />
-                  </DataGridTemplateColumn.Header>
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate x:DataType="vm:YearlyPortfolioRowViewModel">
-                      <TextBlock Text="{Binding DeployedDisplay}" Foreground="{Binding DeployedBrush}" Classes="mono" FontWeight="{Binding ValueFontWeight}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
               </DataGrid.Columns>
             </DataGrid>
 
             <!-- Pinned Total Row -->
             <Border Classes="table-total-row" IsVisible="{Binding HasYearlySummaryTotal}">
-              <Grid ColumnDefinitions="100,*,*,*,*,110">
+              <Grid ColumnDefinitions="100,*,*,*,*">
                 <TextBlock Grid.Column="0" Text="{Binding YearlySummaryTotal.YearDisplay}" FontWeight="SemiBold" FontSize="13" Margin="12,0" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" Text="{Binding YearlySummaryTotal.StartingValueDisplay}" Classes="mono" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Right" Margin="12,0" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="2" Text="{Binding YearlySummaryTotal.NetChangeDisplay}" Foreground="{Binding YearlySummaryTotal.NetChangeBrush}" Classes="mono" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Right" Margin="12,0" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="3" Text="{Binding YearlySummaryTotal.ContributionsDisplay}" Foreground="{Binding YearlySummaryTotal.ContributionsBrush}" Classes="mono" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Right" Margin="12,0" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="4" Text="{Binding YearlySummaryTotal.GainDisplay}" Foreground="{Binding YearlySummaryTotal.GainBrush}" Classes="mono" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Right" Margin="12,0" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="5" Text="{Binding YearlySummaryTotal.DeployedDisplay}" Foreground="{Binding YearlySummaryTotal.DeployedBrush}" Classes="mono" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Right" Margin="12,0" VerticalAlignment="Center" />
               </Grid>
             </Border>
           </StackPanel>

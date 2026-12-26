@@ -297,13 +297,7 @@ public sealed class PortfolioAnalyticsTests
 
         // Portfolio value $300,000 -> 10.0 yrs of $30k annual expenses, 16.67 yrs of $18k fixed expenses
         // 4% SWR = $12,000/yr = $1,000/mo -> 40.0% of $2,500/mo expenses, 66.7% of $1,500/mo fixed
-        // 2025 contributions = $24,000 of $30,000 net cashflow -> 80.0% deployed
-        var yearlySummary = new List<YearlyPortfolioSummaryRow>
-        {
-            new(2025, 250_000_00, 300_000_00, 50_000_00, 24_000_00, 26_000_00)
-        };
-
-        var cov = PortfolioCoverageAnalytics.Compute(300_000_00, yearlySummary, txns, cats);
+        var cov = PortfolioCoverageAnalytics.Compute(300_000_00, txns, cats);
 
         Assert.True(cov.HasExpenseData);
         Assert.Equal(12, cov.TrailingMonthsUsed);
@@ -313,8 +307,6 @@ public sealed class PortfolioAnalyticsTests
         Assert.InRange(cov.YearsOfFixedExpensesInvested!.Value, 16.66, 16.68);
         Assert.Equal(100_000L, cov.ComputeSwrMonthlyCents(300_000_00, 0.04));
         Assert.InRange(cov.ComputeSwrExpenseCoveragePct(300_000_00, 0.04)!.Value, 0.399, 0.401);
-        Assert.InRange(cov.OverallSavingsDeployedPct!.Value, 0.799, 0.801);
-        Assert.InRange(cov.DeploymentByYear[2025]!.Value, 0.799, 0.801);
     }
 
     #endregion

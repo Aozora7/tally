@@ -58,6 +58,12 @@ public sealed partial class TransactionsViewModel : ViewModelBase
     public ObservableCollection<TransactionRowViewModel> Rows { get; } = [];
     public ObservableCollection<Category> Categories { get; } = [];
     public ObservableCollection<Account> Accounts { get; } = [];
+    public ObservableCollection<FilterOption> FilterCategoryOptions { get; } = [];
+    public ObservableCollection<FilterOption> FilterAccountOptions { get; } = [];
+
+    private static readonly FilterOption AllCategoriesOption = new(null, "All Categories");
+    private static readonly FilterOption AllAccountsOption = new(null, "All Accounts");
+    private bool _suppressFilterRefresh;
 
     // Filters
     [ObservableProperty] private string _searchText = string.Empty;
@@ -68,8 +74,8 @@ public sealed partial class TransactionsViewModel : ViewModelBase
     [ObservableProperty] private bool _filterCyclical;
     [ObservableProperty] private bool _filterIrregular;
     [ObservableProperty] private bool _filterTransfersOnly;
-    [ObservableProperty] private Category? _filterCategory;
-    [ObservableProperty] private Account? _filterAccount;
+    [ObservableProperty] private FilterOption? _filterCategory = AllCategoriesOption;
+    [ObservableProperty] private FilterOption? _filterAccount = AllAccountsOption;
     [ObservableProperty] private string _resultSummary = string.Empty;
 
     // Bulk actions
@@ -92,12 +98,18 @@ public sealed partial class TransactionsViewModel : ViewModelBase
 
     partial void OnCheckedCountChanged(int value) => OnPropertyChanged(nameof(HasBulkSelection));
 
-    partial void OnSearchTextChanged(string value) => ApplyFilters();
-    partial void OnDateFromChanged(string value) => ApplyFilters();
-    partial void OnDateToChanged(string value) => ApplyFilters();
-    partial void OnFilterCategoryChanged(Category? value) => ApplyFilters();
-    partial void OnFilterAccountChanged(Account? value) => ApplyFilters();
-    partial void OnFilterTransfersOnlyChanged(bool value) => ApplyFilters();
+    partial void OnSearchTextChanged(string value) => ApplyFiltersIfNotSuppressed();
+    partial void OnDateFromChanged(string value) => ApplyFiltersIfNotSuppressed();
+    partial void OnDateToChanged(string value) => ApplyFiltersIfNotSuppressed();
+    partial void OnFilterCategoryChanged(FilterOption? value) => ApplyFiltersIfNotSuppressed();
+    partial void OnFilterAccountChanged(FilterOption? value) => ApplyFiltersIfNotSuppressed();
+    partial void OnFilterTransfersOnlyChanged(bool value) => ApplyFiltersIfNotSuppressed();
+
+    private void ApplyFiltersIfNotSuppressed()
+    {
+        if (!_suppressFilterRefresh)
+            ApplyFilters();
+    }
 
     partial void OnEditorCategoryChanged(Category? value)
     {
@@ -137,6 +149,16 @@ public sealed partial class TransactionsViewModel : ViewModelBase
     {
         Dispatcher.UIThread.Post(() =>
         {
+            SyncCollections();
+            ApplyFilters();
+        });
+    }
+
+    private void SyncCollections()
+    {
+        _suppressFilterRefresh = true;
+        try
+        {
             var selFilterCatId = FilterCategory?.Id;
             var selFilterAccId = FilterAccount?.Id;
             var selBulkCatId = BulkCategory?.Id;
@@ -147,12 +169,24 @@ public sealed partial class TransactionsViewModel : ViewModelBase
             Accounts.Clear();
             foreach (var a in _finance.Accounts) Accounts.Add(a);
 
-            FilterCategory = Categories.FirstOrDefault(c => c.Id == selFilterCatId);
-            FilterAccount = Accounts.FirstOrDefault(a => a.Id == selFilterAccId);
-            BulkCategory = Categories.FirstOrDefault(c => c.Id == selBulkCatId) ?? Categories.FirstOrDefault();
+            FilterCategoryOptions.Clear();
+            FilterCategoryOptions.Add(AllCategoriesOption);
+            foreach (var c in Categories)
+                FilterCategoryOptions.Add(new FilterOption(c.Id, c.Name));
 
-            ApplyFilters();
-        });
+            FilterAccountOptions.Clear();
+            FilterAccountOptions.Add(AllAccountsOption);
+            foreach (var a in Accounts)
+                FilterAccountOptions.Add(new FilterOption(a.Id, a.Name));
+
+            FilterCategory = FilterCategoryOptions.FirstOrDefault(o => o.Id == selFilterCatId) ?? AllCategoriesOption;
+            FilterAccount = FilterAccountOptions.FirstOrDefault(o => o.Id == selFilterAccId) ?? AllAccountsOption;
+            BulkCategory = Categories.FirstOrDefault(c => c.Id == selBulkCatId) ?? Categories.FirstOrDefault();
+        }
+        finally
+        {
+            _suppressFilterRefresh = false;
+        }
     }
 
     private void ApplyFilters()
@@ -178,9 +212,9 @@ public sealed partial class TransactionsViewModel : ViewModelBase
         {
             if (from is not null && string.CompareOrdinal(t.Date, from) < 0) continue;
             if (to is not null && string.CompareOrdinal(t.Date, to) > 0) continue;
-            if (FilterAccount is not null && t.AccountId != FilterAccount.Id && t.TransferAccountId != FilterAccount.Id) continue;
+            if (FilterAccount?.Id is not null && t.AccountId != FilterAccount.Id && t.TransferAccountId != FilterAccount.Id) continue;
             if (FilterTransfersOnly && string.IsNullOrWhiteSpace(t.TransferAccountId)) continue;
-            if (FilterCategory is not null && t.CategoryId != FilterCategory.Id) continue;
+            if (FilterCategory?.Id is not null && t.CategoryId != FilterCategory.Id) continue;
 
             if (activeTypes.Count > 0)
             {
@@ -237,16 +271,24 @@ public sealed partial class TransactionsViewModel : ViewModelBase
     [RelayCommand]
     private void ClearFilters()
     {
-        SearchText = string.Empty;
-        DateFrom = string.Empty;
-        DateTo = string.Empty;
-        FilterIncome = false;
-        FilterFixed = false;
-        FilterCyclical = false;
-        FilterIrregular = false;
-        FilterTransfersOnly = false;
-        FilterCategory = null;
-        FilterAccount = null;
+        _suppressFilterRefresh = true;
+        try
+        {
+            SearchText = string.Empty;
+            DateFrom = string.Empty;
+            DateTo = string.Empty;
+            FilterIncome = false;
+            FilterFixed = false;
+            FilterCyclical = false;
+            FilterIrregular = false;
+            FilterTransfersOnly = false;
+            FilterCategory = AllCategoriesOption;
+            FilterAccount = AllAccountsOption;
+        }
+        finally
+        {
+            _suppressFilterRefresh = false;
+        }
         ApplyFilters();
     }
 
@@ -267,26 +309,31 @@ public sealed partial class TransactionsViewModel : ViewModelBase
         CategoryType? categoryType = null,
         string? categoryId = null)
     {
-        // Ensure Categories & Accounts lists are synced before selecting FilterCategory
-        if (Categories.Count == 0 && _finance.Categories.Count > 0)
+        if (FilterCategoryOptions.Count == 0 || FilterAccountOptions.Count == 0)
+            SyncCollections();
+
+        _suppressFilterRefresh = true;
+        try
         {
-            foreach (var c in _finance.Categories.OrderBy(c => c.SortOrder)) Categories.Add(c);
+            SearchText = string.Empty;
+            DateFrom = dateFrom ?? string.Empty;
+            DateTo = dateTo ?? string.Empty;
+            FilterTransfersOnly = false;
+            FilterAccount = AllAccountsOption;
+
+            FilterIncome = categoryType == CategoryType.Income;
+            FilterFixed = categoryType == CategoryType.Fixed;
+            FilterCyclical = categoryType == CategoryType.Cyclical;
+            FilterIrregular = categoryType == CategoryType.Irregular;
+
+            FilterCategory = !string.IsNullOrWhiteSpace(categoryId)
+                ? FilterCategoryOptions.FirstOrDefault(o => o.Id == categoryId) ?? AllCategoriesOption
+                : AllCategoriesOption;
         }
-
-        SearchText = string.Empty;
-        DateFrom = dateFrom ?? string.Empty;
-        DateTo = dateTo ?? string.Empty;
-        FilterTransfersOnly = false;
-        FilterAccount = null;
-
-        FilterIncome = categoryType == CategoryType.Income;
-        FilterFixed = categoryType == CategoryType.Fixed;
-        FilterCyclical = categoryType == CategoryType.Cyclical;
-        FilterIrregular = categoryType == CategoryType.Irregular;
-
-        FilterCategory = !string.IsNullOrWhiteSpace(categoryId)
-            ? Categories.FirstOrDefault(c => c.Id == categoryId)
-            : null;
+        finally
+        {
+            _suppressFilterRefresh = false;
+        }
 
         ApplyFilters();
     }

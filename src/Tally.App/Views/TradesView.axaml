@@ -15,10 +15,10 @@
     <!-- Filter Bar -->
     <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
       <TextBox Text="{Binding SearchText}" PlaceholderText="Search ticker or date..." Width="200" Margin="0,0,8,6" />
-      <ComboBox ItemsSource="{Binding Securities}" SelectedItem="{Binding FilterSecurity}" PlaceholderText="All Securities" Width="170" Margin="0,0,8,6">
+      <ComboBox ItemsSource="{Binding FilterSecurityOptions}" SelectedItem="{Binding FilterSecurity}" PlaceholderText="All Securities" Width="170" Margin="0,0,8,6">
         <ComboBox.ItemTemplate>
-          <DataTemplate x:DataType="models:Security">
-            <TextBlock Text="{Binding Ticker}" />
+          <DataTemplate x:DataType="vm:FilterOption">
+            <TextBlock Text="{Binding Label}" />
           </DataTemplate>
         </ComboBox.ItemTemplate>
       </ComboBox>
