@@ -592,5 +592,28 @@ public sealed class NewFeaturesTests : IDisposable
         Assert.Equal((freshBase + 600, 107_0000L), merged[3]);
     }
 
+    [Fact]
+    public void ComputeDailyDateTickLabels_MatchesMonthlyStepOnMultiYearTimeline()
+    {
+        // 9 years (~108 months, ~2,200 weekdays) -> should show Jan, Apr, Jul, Oct just like Monthly
+        var dates = new List<string>();
+        var start = new DateOnly(2018, 1, 2);
+        var end = new DateOnly(2026, 12, 24);
+        for (var d = start; d <= end; d = d.AddDays(1))
+        {
+            if (d.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday) continue;
+            dates.Add(d.ToString("yyyy-MM-dd"));
+        }
+
+        var labels = ChartTickCalculator.ComputeDailyDateTickLabels(dates);
+        var nonEmpty = labels.Where(l => !string.IsNullOrEmpty(l)).ToList();
+
+        Assert.Contains("Jan", nonEmpty);
+        Assert.Contains("Apr", nonEmpty);
+        Assert.Contains("Jul", nonEmpty);
+        Assert.Contains("Oct", nonEmpty);
+        Assert.Equal(36, nonEmpty.Count); // 9 years * 4 quarters
+    }
+
     #endregion
 }

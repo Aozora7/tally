@@ -78,16 +78,18 @@ public static class ChartTickCalculator
         }
 
         int monthCount = distinctMonths.Count;
+        // Match ComputeMonthTickLabels step thresholds identically so Daily/Weekly show the same months as Monthly
         int step = monthCount switch
         {
-            <= 18 => 1,
-            <= 36 => 2,
-            <= 96 => 3,
-            <= 160 => 6,
+            <= 24 => 1,
+            <= 48 => 2,
+            <= 120 => 3,
+            <= 180 => 6,
             _ => 12
         };
 
-        int minIndexGap = Math.Max(1, n / 16);
+        // Only suppress labels that would physically collide (< ~2% of axis width apart, e.g. sparse early trade dates)
+        int minIndexGap = Math.Max(1, n / 48);
         int lastPlacedIdx = -minIndexGap;
         string? lastSeenYm = null;
         for (int i = 0; i < n; i++)
