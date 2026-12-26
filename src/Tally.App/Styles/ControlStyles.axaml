@@ -252,6 +252,40 @@
     <Setter Property="Opacity" Value="0.45" />
   </Style>
 
+  <!-- Page Tab Strip -->
+  <Style Selector="Border.tab-bar">
+    <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+
+  <Style Selector="Button.tab-item">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0,0,0,2" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Padding" Value="14,8,14,10" />
+    <Setter Property="Margin" Value="0,0,4,-1" />
+    <Setter Property="FontSize" Value="13.5" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.tab-item:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    <Setter Property="BorderBrush" Value="#464A52" />
+  </Style>
+  <Style Selector="Button.tab-item.active">
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="BorderBrush" Value="{StaticResource BrandBrush}" />
+  </Style>
+  <Style Selector="Button.tab-item.active /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BrandBrush}" />
+  </Style>
+
   <!-- Toggle Pills (Button.pill & ToggleButton share identical geometry and states) -->
   <Style Selector="Button.pill">
     <Setter Property="Background" Value="{StaticResource ElevatedBgBrush}" />

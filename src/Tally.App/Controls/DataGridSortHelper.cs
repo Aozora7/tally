@@ -53,6 +53,7 @@ public static class DataGridSortHelper
     private static void OnDefaultSortChanged(DataGrid grid, AvaloniaPropertyChangedEventArgs e)
     {
         grid.Loaded -= OnGridLoaded;
+        grid.LayoutUpdated -= OnGridLayoutUpdated;
         if (!string.IsNullOrWhiteSpace(e.NewValue as string))
         {
             grid.Loaded += OnGridLoaded;
@@ -62,7 +63,28 @@ public static class DataGridSortHelper
     private static void OnGridLoaded(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (sender is not DataGrid grid) return;
+        TryInitializeSort(grid);
+    }
+
+    private static void OnGridLayoutUpdated(object? sender, EventArgs e)
+    {
+        if (sender is not DataGrid grid) return;
+        TryInitializeSort(grid);
+    }
+
+    private static void TryInitializeSort(DataGrid grid)
+    {
         if (grid.GetValue(InitializedProperty)) return;
+
+        // Defer until the grid is actually visible and laid out (e.g., inside an initially hidden tab)
+        if (!grid.IsEffectivelyVisible || grid.Bounds.Width <= 0)
+        {
+            grid.LayoutUpdated -= OnGridLayoutUpdated;
+            grid.LayoutUpdated += OnGridLayoutUpdated;
+            return;
+        }
+
+        grid.LayoutUpdated -= OnGridLayoutUpdated;
         grid.SetValue(InitializedProperty, true);
 
         var member = GetDefaultSortMember(grid);

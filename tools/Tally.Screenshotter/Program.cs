@@ -413,6 +413,28 @@ internal static class Program
                 SaveShot(win, $"{name}.png");
             }
 
+            if (ShouldCapture("PivotTable_Monthly"))
+            {
+                nav.NavigateTo(NavRoute.PivotTable);
+                await WaitRenderAsync(200);
+                var pivotVm = sp.GetRequiredService<PivotTableViewModel>();
+                pivotVm.SelectTabCommand.Execute("Monthly");
+                await WaitRenderAsync(250);
+                SaveShot(win, "PivotTable_Monthly.png");
+                pivotVm.SelectTabCommand.Execute("Yearly");
+            }
+
+            if (ShouldCapture("PivotTable_ByCategory"))
+            {
+                nav.NavigateTo(NavRoute.PivotTable);
+                await WaitRenderAsync(200);
+                var pivotVm = sp.GetRequiredService<PivotTableViewModel>();
+                pivotVm.SelectTabCommand.Execute("ByCategory");
+                await WaitRenderAsync(250);
+                SaveShot(win, "PivotTable_ByCategory.png");
+                pivotVm.SelectTabCommand.Execute("Yearly");
+            }
+
             if (ShouldCapture("Transactions_Editor"))
             {
                 nav.NavigateTo(NavRoute.Transactions);

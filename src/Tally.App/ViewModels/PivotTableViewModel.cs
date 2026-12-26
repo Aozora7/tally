@@ -196,11 +196,22 @@ public sealed partial class PivotTableViewModel : ViewModelBase
     public ObservableCollection<CategoryPivotRowViewModel> CategoryPivotRows { get; } = [];
     public ObservableCollection<CategoryPivotCellViewModel> CategoryPivotTotalCells { get; } = [];
 
+    [ObservableProperty] private string _selectedTab = "Yearly"; // Yearly | Monthly | ByCategory
     [ObservableProperty] private bool _categoryPivotByMonth;
     [ObservableProperty] private string _categoryTypeFilter = "All"; // All | Income | Fixed | Cyclical | Irregular
     [ObservableProperty] private string _categoryPivotGrandTotalDisplay = "$0";
     [ObservableProperty] private IBrush _categoryPivotGrandTotalBrush = new SolidColorBrush(Color.Parse("#C1C2C5"));
     [ObservableProperty] private bool _hasCategoryPivotRows;
+
+    public bool IsYearlyTab => SelectedTab == "Yearly";
+    public bool IsMonthlyTab => SelectedTab == "Monthly";
+    public bool IsByCategoryTab => SelectedTab == "ByCategory";
+
+    public string ActiveTabHint => SelectedTab switch
+    {
+        "ByCategory" => "Click any category or non-zero amount cell to view the underlying transactions.",
+        _ => "Double-click any cell to view the underlying transactions."
+    };
 
     public bool IsCategoryPivotYearly => !CategoryPivotByMonth;
     public bool IsCategoryPivotMonthly => CategoryPivotByMonth;
@@ -228,6 +239,17 @@ public sealed partial class PivotTableViewModel : ViewModelBase
     }
 
     public override void OnNavigatedTo() => Refresh();
+
+    [RelayCommand]
+    private void SelectTab(string tab)
+    {
+        if (SelectedTab == tab) return;
+        SelectedTab = tab;
+        OnPropertyChanged(nameof(IsYearlyTab));
+        OnPropertyChanged(nameof(IsMonthlyTab));
+        OnPropertyChanged(nameof(IsByCategoryTab));
+        OnPropertyChanged(nameof(ActiveTabHint));
+    }
 
     [RelayCommand]
     private void SetCategoryPivotGranularity(string mode)
