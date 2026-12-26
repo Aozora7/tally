@@ -7,10 +7,23 @@
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
     <StackPanel Spacing="18" Margin="28,24">
       <!-- Header -->
-      <Grid ColumnDefinitions="*,Auto">
-        <TextBlock Text="Securities Performance" Classes="page-title" VerticalAlignment="Center" />
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10">
+        <TextBlock Grid.Column="0" Text="Securities Performance" Classes="page-title" VerticalAlignment="Center" />
         <Button Grid.Column="1"
-                Content="Refresh Prices"
+                Content="Portfolio TWR"
+                Classes="pill"
+                Classes.active="{Binding ShowPortfolioOverlay}"
+                VerticalAlignment="Center"
+                Command="{Binding TogglePortfolioOverlayCommand}" />
+        <Button Grid.Column="2"
+                Content="Benchmarks"
+                Classes="pill"
+                Classes.active="{Binding IncludeBenchmarks}"
+                IsVisible="{Binding HasBenchmarkSecurities}"
+                VerticalAlignment="Center"
+                Command="{Binding ToggleBenchmarksCommand}" />
+        <Button Grid.Column="3"
+                Content="{Binding RefreshButtonText}"
                 Classes="primary"
                 IsEnabled="{Binding !IsRefreshing}"
                 Command="{Binding RefreshPricesCommand}" />
@@ -103,6 +116,149 @@
                                            HorizontalAlignment="Right"
                                            TextAlignment="Right"
                                            VerticalAlignment="Center" />
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+      </StackPanel>
+
+      <!-- Risk & Volatility Table -->
+      <StackPanel Spacing="10" IsVisible="{Binding HasRiskMetrics}">
+        <TextBlock Text="{Binding RiskSectionTitle}" Classes="section-title" />
+        <Border Classes="card" Padding="0" ClipToBounds="True">
+          <DataGrid ItemsSource="{Binding RiskRows}"
+                    IsReadOnly="True"
+                    AutoGenerateColumns="False"
+                    CanUserSortColumns="True"
+                    controls:DataGridSortHelper.DefaultSortMember="TotalReturn"
+                    controls:DataGridSortHelper.DefaultSortDirection="Descending"
+                    BorderThickness="0">
+            <DataGrid.Columns>
+              <DataGridTemplateColumn Header="Series" SortMemberPath="Label" Width="1.6*">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:RiskMetricRowViewModel">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <Ellipse Width="8" Height="8" Fill="{Binding ColorBrush}" VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding Label}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn SortMemberPath="TotalReturn" Width="*">
+                <DataGridTemplateColumn.Header>
+                  <TextBlock Text="Return" HorizontalAlignment="Right" />
+                </DataGridTemplateColumn.Header>
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:RiskMetricRowViewModel">
+                    <TextBlock Text="{Binding TotalReturnDisplay}" Foreground="{Binding TotalReturnBrush}" Classes="mono" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn SortMemberPath="AnnualizedVolatility" Width="*">
+                <DataGridTemplateColumn.Header>
+                  <TextBlock Text="Ann. Volatility" HorizontalAlignment="Right" />
+                </DataGridTemplateColumn.Header>
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:RiskMetricRowViewModel">
+                    <TextBlock Text="{Binding VolatilityDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn SortMemberPath="MaxDrawdown" Width="*">
+                <DataGridTemplateColumn.Header>
+                  <TextBlock Text="Max Drawdown" HorizontalAlignment="Right" />
+                </DataGridTemplateColumn.Header>
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:RiskMetricRowViewModel">
+                    <TextBlock Text="{Binding MaxDrawdownDisplay}" Foreground="#E05252" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn SortMemberPath="ReturnToVolatility" Width="*">
+                <DataGridTemplateColumn.Header>
+                  <TextBlock Text="Return / Vol" HorizontalAlignment="Right" />
+                </DataGridTemplateColumn.Header>
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:RiskMetricRowViewModel">
+                    <TextBlock Text="{Binding ReturnToVolatilityDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn SortMemberPath="TradingDays" Width="0.8*">
+                <DataGridTemplateColumn.Header>
+                  <TextBlock Text="Days" HorizontalAlignment="Right" />
+                </DataGridTemplateColumn.Header>
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:RiskMetricRowViewModel">
+                    <TextBlock Text="{Binding TradingDaysDisplay}" Classes="mono muted" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+            </DataGrid.Columns>
+          </DataGrid>
+        </Border>
+      </StackPanel>
+
+      <!-- Correlation Matrix -->
+      <StackPanel Spacing="10" IsVisible="{Binding HasCorrelationMatrix}">
+        <TextBlock Text="{Binding CorrelationSectionTitle}" Classes="section-title" />
+        <Border Classes="card" Padding="0" ClipToBounds="True">
+          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <StackPanel>
+              <!-- Header -->
+              <Border Background="{StaticResource ElevatedBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,10">
+                <Grid ColumnDefinitions="110,*">
+                  <TextBlock Grid.Column="0" Text="Series" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                  <ItemsControl Grid.Column="1" ItemsSource="{Binding CorrelationHeaders}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <UniformGrid Rows="1" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <Border MinWidth="88" Padding="6,0">
+                          <TextBlock Text="{Binding}" FontWeight="SemiBold" FontSize="12" HorizontalAlignment="Center" />
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Grid>
+              </Border>
+
+              <!-- Rows -->
+              <ItemsControl ItemsSource="{Binding CorrelationRows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:CorrelationRowViewModel">
+                    <Border BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="0,0,0,1" Padding="14,6">
+                      <Grid ColumnDefinitions="110,*">
+                        <TextBlock Grid.Column="0" Text="{Binding Label}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                        <ItemsControl Grid.Column="1" ItemsSource="{Binding Cells}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <UniformGrid Rows="1" />
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CorrelationCellViewModel">
+                              <Border MinWidth="88"
+                                      Margin="3,0"
+                                      Padding="6,4"
+                                      CornerRadius="4"
+                                      Background="{Binding Background}">
+                                <TextBlock Text="{Binding Text}"
+                                           Foreground="{Binding Foreground}"
+                                           Classes="mono"
+                                           FontSize="12"
+                                           HorizontalAlignment="Center" />
                               </Border>
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>

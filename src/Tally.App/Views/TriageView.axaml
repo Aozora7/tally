@@ -64,8 +64,28 @@
               </ItemsControl>
             </StackPanel>
 
-            <!-- Normal Mode: Category & Transfer Pills -->
+            <!-- Normal Mode: Suggestions, Category & Transfer Pills -->
             <StackPanel Spacing="10" IsVisible="{Binding !IsSplitMode}">
+              <StackPanel Spacing="6" IsVisible="{Binding HasSuggestions}">
+                <TextBlock Text="Suggested" Foreground="{StaticResource BrandBrush}" FontSize="12" FontWeight="SemiBold" />
+                <ItemsControl ItemsSource="{Binding Suggestions}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TriageSuggestionChipViewModel">
+                      <Button Content="{Binding Label}"
+                              Classes="secondary compact"
+                              Margin="0,0,6,6"
+                              Command="{Binding $parent[UserControl].((vm:TriageViewModel)DataContext).ApplySuggestionCommand}"
+                              CommandParameter="{Binding}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+
               <StackPanel Spacing="6">
                 <TextBlock Text="Category" Classes="muted" FontWeight="SemiBold" />
                 <ItemsControl ItemsSource="{Binding CategoryPills}">
@@ -176,16 +196,17 @@
                     IsVisible="{Binding IsSplitMode}" />
 
             <!-- Footer Actions -->
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="10">
               <Button Grid.Column="0" Content="Delete" Classes="danger-subtle" Command="{Binding DeleteCurrentCommand}" />
-              <TextBlock Grid.Column="1"
+              <Button Grid.Column="1" Content="Create Rule" Classes="subtle" Command="{Binding CreateRuleFromCurrentCommand}" />
+              <TextBlock Grid.Column="2"
                          Text="{Binding ValidationMessage}"
                          Foreground="#E05252"
                          FontSize="12"
                          HorizontalAlignment="Right"
                          VerticalAlignment="Center"
                          IsVisible="{Binding ValidationMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-              <Button Grid.Column="2"
+              <Button Grid.Column="3"
                       Content="Save to Transactions (Ctrl+Enter)"
                       Classes="primary"
                       Command="{Binding SaveCurrentCommand}"

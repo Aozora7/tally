@@ -74,11 +74,11 @@ internal static class Program
               --height <px>          Window height in DIPs (default: 860)
 
             Available shots:
-              Views:   Dashboard, PivotTable, Transactions, Triage, Import, Portfolio,
-                       Performance, Securities, Trades, Allocation, Accounts, Categories,
-                       Rules, Settings
+              Views:   Dashboard, PivotTable, Transactions, Triage, Import, Audit,
+                       Portfolio, Performance, Securities, Trades, Allocation,
+                       Accounts, Categories, Rules, Settings
               States:  Transactions_Editor, Rules_Editor, Trades_Editor, Triage_Split,
-                       Allocation_Rebalance, Portfolio_Tables
+                       Allocation_Rebalance, Portfolio_Tables, Performance_Tables
               Modals:  Modal_RulePreview, Modal_PriceCache
             """);
     }
@@ -159,6 +159,7 @@ internal static class Program
             services.AddSingleton<TransactionsViewModel>();
             services.AddSingleton<TriageViewModel>();
             services.AddSingleton<ImportWizardViewModel>();
+            services.AddSingleton<AuditViewModel>();
             services.AddSingleton<PortfolioViewModel>();
             services.AddSingleton<SecurityPerformanceViewModel>();
             services.AddSingleton<SecuritiesViewModel>();
@@ -176,6 +177,7 @@ internal static class Program
                 NavRoute.Transactions => sp.GetRequiredService<TransactionsViewModel>(),
                 NavRoute.Triage => sp.GetRequiredService<TriageViewModel>(),
                 NavRoute.Import => sp.GetRequiredService<ImportWizardViewModel>(),
+                NavRoute.Audit => sp.GetRequiredService<AuditViewModel>(),
                 NavRoute.Portfolio => sp.GetRequiredService<PortfolioViewModel>(),
                 NavRoute.Performance => sp.GetRequiredService<SecurityPerformanceViewModel>(),
                 NavRoute.Securities => sp.GetRequiredService<SecuritiesViewModel>(),
@@ -274,32 +276,39 @@ internal static class Program
             var splitGroup = Guid.NewGuid().ToString();
             txs.Add(new Transaction { Id = Guid.NewGuid().ToString(), Date = "2026-06-21", Amount = -8500, Description = "Target Groceries Portion", AccountId = accCard.Id, CategoryId = catGroceries.Id, GroupId = splitGroup });
             txs.Add(new Transaction { Id = Guid.NewGuid().ToString(), Date = "2026-06-21", Amount = -3500, Description = "Target Coffee Portion", AccountId = accCard.Id, CategoryId = catDining.Id, GroupId = splitGroup });
+            // Synthetic audit examples: 1 uncategorized txn and 1 duplicate
+            txs.Add(new Transaction { Id = Guid.NewGuid().ToString(), Date = "2026-06-22", Amount = -2999, Description = "Cloud Storage Annual Renewal", AccountId = accCard.Id });
+            txs.Add(new Transaction { Id = Guid.NewGuid().ToString(), Date = "2026-06-20", Amount = -16500, Description = "Corner Bakery & Cafe", AccountId = accCard.Id, CategoryId = catDining.Id });
 
             var triage = new List<TriageTransaction>
             {
-                new() { Id = Guid.NewGuid().ToString(), Date = "2026-06-24", Amount = -5490, Description = "WHOLE FOODS MARKET #1042" },
-                new() { Id = Guid.NewGuid().ToString(), Date = "2026-06-25", Amount = -1299, Description = "SPOTIFY PREMIUM SUBSCRIPTION" },
+                new() { Id = Guid.NewGuid().ToString(), Date = "2026-06-24", Amount = -5490, Description = "FRESHMART SUPERMARKET #1042" },
+                new() { Id = Guid.NewGuid().ToString(), Date = "2026-06-25", Amount = -1299, Description = "BLUE BOTTLE COFFEE DOWNTOWN" },
                 new() { Id = Guid.NewGuid().ToString(), Date = "2026-06-26", Amount = 24500, Description = "CLIENT CONSULTING REFUND" },
             };
 
             var rules = new List<Rule>
             {
                 new() { Id = Guid.NewGuid().ToString(), Name = "Supermarket Groceries", SortOrder = 0, MatchPattern = "freshmart|whole foods", ActionCategoryId = catGroceries.Id },
-                new() { Id = Guid.NewGuid().ToString(), Name = "Apartment Rent", SortOrder = 1, MatchPattern = "oakwood apartments", MatchMinAmount = -250000, MatchMaxAmount = -150000, MatchMinDate = "2024-01-01", ActionCategoryId = catRent.Id },
-                new() { Id = Guid.NewGuid().ToString(), Name = "Savings Transfer", SortOrder = 2, MatchPattern = "savings transfer", ActionTransferAccountId = accSavings.Id },
-                new() { Id = Guid.NewGuid().ToString(), Name = "Drop Pending Holds", SortOrder = 3, MatchPattern = "pending hold", ActionDelete = true },
+                new() { Id = Guid.NewGuid().ToString(), Name = "FreshMart Legacy Rule", SortOrder = 1, MatchPattern = "freshmart", ActionCategoryId = catGroceries.Id },
+                new() { Id = Guid.NewGuid().ToString(), Name = "Apartment Rent", SortOrder = 2, MatchPattern = "oakwood apartments", MatchMinAmount = -250000, MatchMaxAmount = -150000, MatchMinDate = "2024-01-01", ActionCategoryId = catRent.Id },
+                new() { Id = Guid.NewGuid().ToString(), Name = "Savings Transfer", SortOrder = 3, MatchPattern = "savings transfer", ActionTransferAccountId = accSavings.Id },
+                new() { Id = Guid.NewGuid().ToString(), Name = "Drop Pending Holds", SortOrder = 4, MatchPattern = "pending hold", ActionDelete = true },
             };
 
             var sec1 = new Security { Id = Guid.NewGuid().ToString(), Ticker = "VWCE.DE", Isin = "IE00BK5BQT80", Label = "Vanguard FTSE All-World" };
             var sec2 = new Security { Id = Guid.NewGuid().ToString(), Ticker = "AGGH.AS", Isin = "IE00BDBRDM35", Label = "iShares Global Aggregate Bond" };
             var sec3 = new Security { Id = Guid.NewGuid().ToString(), Ticker = "MSFT", Isin = "US5949181045", Label = "Microsoft Corporation" };
+            var sec4 = new Security { Id = Guid.NewGuid().ToString(), Ticker = "AAPL", Isin = "US0378331005", Label = "Apple Inc. (Closed)" };
 
             var trades = new List<SecurityTransaction>
             {
                 new() { Id = Guid.NewGuid().ToString(), SecurityId = sec1.Id, Type = SecurityTransactionType.Buy, Date = "2025-01-15", Units = 100_0000, PricePerUnit = 112_5000, Fees = 4_5000 },
                 new() { Id = Guid.NewGuid().ToString(), SecurityId = sec2.Id, Type = SecurityTransactionType.Buy, Date = "2025-01-15", Units = 80_0000, PricePerUnit = 48_2500, Fees = 3_0000 },
+                new() { Id = Guid.NewGuid().ToString(), SecurityId = sec4.Id, Type = SecurityTransactionType.Buy, Date = "2025-02-10", Units = 25_0000, PricePerUnit = 215_0000, Fees = 2_5000 },
                 new() { Id = Guid.NewGuid().ToString(), SecurityId = sec1.Id, Type = SecurityTransactionType.Buy, Date = "2025-07-10", Units = 50_0000, PricePerUnit = 121_0000, Fees = 4_5000 },
                 new() { Id = Guid.NewGuid().ToString(), SecurityId = sec3.Id, Type = SecurityTransactionType.Buy, Date = "2025-10-05", Units = 15_0000, PricePerUnit = 415_0000, Fees = 2_0000 },
+                new() { Id = Guid.NewGuid().ToString(), SecurityId = sec4.Id, Type = SecurityTransactionType.Sell, Date = "2025-11-20", Units = 25_0000, PricePerUnit = 242_5000, Fees = 2_5000 },
                 new() { Id = Guid.NewGuid().ToString(), SecurityId = sec2.Id, Type = SecurityTransactionType.Sell, Date = "2026-02-12", Units = 20_0000, PricePerUnit = 49_8000, Fees = 3_0000 },
             };
 
@@ -332,7 +341,7 @@ internal static class Program
                 Transactions = txs,
                 TriageTransactions = triage,
                 Rules = rules,
-                Securities = [sec1, sec2, sec3],
+                Securities = [sec1, sec2, sec3, sec4],
                 SecurityTransactions = trades,
                 SecurityPriceCache = priceCache,
                 SecurityPerformancePrices = perfPrices,
@@ -360,6 +369,7 @@ internal static class Program
                 NavRoute.Transactions,
                 NavRoute.Triage,
                 NavRoute.Import,
+                NavRoute.Audit,
                 NavRoute.Portfolio,
                 NavRoute.Performance,
                 NavRoute.Securities,
@@ -402,6 +412,8 @@ internal static class Program
                 await WaitRenderAsync(200);
                 var rulesVm = sp.GetRequiredService<RulesViewModel>();
                 rulesVm.OpenAddCommand.Execute(null);
+                rulesVm.EditorName = "FreshMart";
+                rulesVm.EditorPattern = "freshmart";
                 await WaitRenderAsync(250);
                 SaveShot(win, "Rules_Editor.png");
                 rulesVm.CancelEditCommand.Execute(null);
@@ -453,6 +465,21 @@ internal static class Program
                     sv.Offset = new Vector(0, sv.Extent.Height);
                     await WaitRenderAsync(250);
                     SaveShot(win, "Portfolio_Tables.png");
+                }
+            }
+
+            if (ShouldCapture("Performance_Tables"))
+            {
+                nav.NavigateTo(NavRoute.Performance);
+                await WaitRenderAsync(350);
+                var sv = win.GetVisualDescendants()
+                    .OfType<ScrollViewer>()
+                    .FirstOrDefault(s => s.Extent.Height > s.Viewport.Height + 50);
+                if (sv is not null)
+                {
+                    sv.Offset = new Vector(0, sv.Extent.Height);
+                    await WaitRenderAsync(250);
+                    SaveShot(win, "Performance_Tables.png");
                 }
             }
 

@@ -12,6 +12,7 @@ public enum NavRoute
     Transactions,
     Triage,
     Import,
+    Audit,
     Portfolio,
     Performance,
     Securities,

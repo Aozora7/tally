@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using LiveChartsCore;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
+using SkiaSharp;
 using Tally.App.Controls;
 using Tally.App.Services;
 using Tally.Core.Domain;
@@ -70,37 +71,114 @@ public sealed class HoldingRowViewModel
 {
     public double Percent { get; }
     public long Units { get; }
+    public long AvgCost { get; }
     public long Price { get; }
+    public long CostBasisCents { get; }
     public long ValueCents { get; }
+    public long UnrealizedGainCents { get; }
+    public double UnrealizedGainPct { get; }
     public string SecurityDisplay { get; }
     public string PercentDisplay { get; }
     public string UnitsDisplay { get; }
+    public string AvgCostDisplay { get; }
     public string PriceDisplay { get; }
+    public string CostBasisDisplay { get; }
     public string ValueDisplay { get; }
+    public string UnrealizedGainDisplay { get; }
+    public string UnrealizedGainPctDisplay { get; }
+    public IBrush GainBrush { get; }
     public bool IsTotalRow { get; }
 
     public HoldingRowViewModel(
         double percent,
         long units,
+        long avgCost,
         long price,
+        long costBasisCents,
         long valueCents,
+        long unrealizedGainCents,
+        double unrealizedGainPct,
         string securityDisplay,
         string percentDisplay,
         string unitsDisplay,
+        string avgCostDisplay,
         string priceDisplay,
+        string costBasisDisplay,
         string valueDisplay,
+        string unrealizedGainDisplay,
+        string unrealizedGainPctDisplay,
+        IBrush gainBrush,
         bool isTotalRow = false)
     {
         Percent = percent;
         Units = units;
+        AvgCost = avgCost;
         Price = price;
+        CostBasisCents = costBasisCents;
         ValueCents = valueCents;
+        UnrealizedGainCents = unrealizedGainCents;
+        UnrealizedGainPct = unrealizedGainPct;
         SecurityDisplay = securityDisplay;
         PercentDisplay = percentDisplay;
         UnitsDisplay = unitsDisplay;
+        AvgCostDisplay = avgCostDisplay;
         PriceDisplay = priceDisplay;
+        CostBasisDisplay = costBasisDisplay;
         ValueDisplay = valueDisplay;
+        UnrealizedGainDisplay = unrealizedGainDisplay;
+        UnrealizedGainPctDisplay = unrealizedGainPctDisplay;
+        GainBrush = gainBrush;
         IsTotalRow = isTotalRow;
+    }
+}
+
+public sealed class ClosedPositionRowViewModel
+{
+    public string SecurityDisplay { get; }
+    public string PeriodDisplay { get; }
+    public string LastTradeDate { get; }
+    public long TotalBoughtCents { get; }
+    public long TotalSoldCents { get; }
+    public long TotalFeesCents { get; }
+    public long RealizedGainCents { get; }
+    public double RealizedGainPct { get; }
+    public string BoughtDisplay { get; }
+    public string SoldDisplay { get; }
+    public string FeesDisplay { get; }
+    public string RealizedGainDisplay { get; }
+    public string RealizedGainPctDisplay { get; }
+    public IBrush GainBrush { get; }
+
+    public ClosedPositionRowViewModel(
+        string securityDisplay,
+        string periodDisplay,
+        string lastTradeDate,
+        long totalBoughtCents,
+        long totalSoldCents,
+        long totalFeesCents,
+        long realizedGainCents,
+        double realizedGainPct,
+        string boughtDisplay,
+        string soldDisplay,
+        string feesDisplay,
+        string realizedGainDisplay,
+        string realizedGainPctDisplay,
+        IBrush gainBrush)
+    {
+        SecurityDisplay = securityDisplay;
+        PeriodDisplay = periodDisplay;
+        LastTradeDate = lastTradeDate;
+        TotalBoughtCents = totalBoughtCents;
+        TotalSoldCents = totalSoldCents;
+        TotalFeesCents = totalFeesCents;
+        RealizedGainCents = realizedGainCents;
+        RealizedGainPct = realizedGainPct;
+        BoughtDisplay = boughtDisplay;
+        SoldDisplay = soldDisplay;
+        FeesDisplay = feesDisplay;
+        RealizedGainDisplay = realizedGainDisplay;
+        RealizedGainPctDisplay = realizedGainPctDisplay;
+        GainBrush = gainBrush;
     }
 }
 
@@ -112,13 +190,41 @@ public sealed partial class PortfolioViewModel : ViewModelBase
     private readonly INotificationService _notifications;
 
     [ObservableProperty] private bool _isFetching;
-    [ObservableProperty] private string _netInvestedDisplay = "$0.00";
+    [ObservableProperty] private string _fetchButtonText = "Refresh Prices";
+
+    // KPI Card 1: Portfolio Value + Net Invested / 1D Change
+    [ObservableProperty] private string _portfolioValueDisplay = "$0.00";
+    [ObservableProperty] private string _netInvestedSubDisplay = "Invested: $0.00";
+    [ObservableProperty] private string _dayChangeSubDisplay = string.Empty;
+    [ObservableProperty] private IBrush _dayChangeBrush = ChartHelpers.ParseBrush("#909296");
+    [ObservableProperty] private bool _hasDayChange;
+
+    // KPI Card 2: Total Gain / Loss + Unrealized / Realized
     [ObservableProperty] private string _totalGainLossDisplay = "$0.00";
     [ObservableProperty] private string _totalGainLossPctDisplay = "—";
+    [ObservableProperty] private string _gainBreakdownDisplay = string.Empty;
     [ObservableProperty] private IBrush _gainLossBrush = ChartHelpers.ParseBrush("#2D8E50");
+
+    // KPI Card 3: Ann. Return (TWR) + XIRR
     [ObservableProperty] private string _annReturnDisplay = "—";
     [ObservableProperty] private IBrush _annReturnBrush = ChartHelpers.ParseBrush("#2D8E50");
+    [ObservableProperty] private string _xirrSubDisplay = "XIRR: —";
+
+    // KPI Card 4: Max Drawdown + Fees
     [ObservableProperty] private string _maxDrawdownDisplay = "0.00%";
+    [ObservableProperty] private string _feesSubDisplay = "Fees: $0.00";
+
+    // Resolution selector for TWR & Drawdown charts
+    [ObservableProperty] private string _selectedResolution = "Daily"; // Daily | Weekly | Monthly
+    [ObservableProperty] private bool _hasDailyData;
+    [ObservableProperty] private string _resolutionNote = string.Empty;
+
+    public bool IsResolutionDaily => EffectiveResolution == "Daily";
+    public bool IsResolutionWeekly => EffectiveResolution == "Weekly";
+    public bool IsResolutionMonthly => EffectiveResolution == "Monthly";
+
+    private string EffectiveResolution => HasDailyData ? SelectedResolution : "Monthly";
+
     [ObservableProperty] private string _holdingsHeader = "Current Holdings";
 
     // Chart 1: TWR Over Time
@@ -128,7 +234,14 @@ public sealed partial class PortfolioViewModel : ViewModelBase
     [ObservableProperty] private RectangularSection[] _twrSections = [];
     [ObservableProperty] private Func<int, ChartTooltipData?>? _twrTooltipProvider;
 
-    // Chart 2: Portfolio Value Over Time
+    // Chart 2: Drawdown (Underwater) Over Time
+    [ObservableProperty] private ISeries[] _drawdownSeries = [];
+    [ObservableProperty] private Axis[] _drawdownXAxes = [];
+    [ObservableProperty] private Axis[] _drawdownYAxes = [];
+    [ObservableProperty] private RectangularSection[] _drawdownSections = [];
+    [ObservableProperty] private Func<int, ChartTooltipData?>? _drawdownTooltipProvider;
+
+    // Chart 3: Portfolio Value Over Time
     [ObservableProperty] private ISeries[] _valueSeries = [];
     [ObservableProperty] private Axis[] _valueXAxes = [];
     [ObservableProperty] private Axis[] _valueYAxes = [];
@@ -137,15 +250,20 @@ public sealed partial class PortfolioViewModel : ViewModelBase
 
     [ObservableProperty] private YearlyPortfolioRowViewModel? _yearlySummaryTotal;
     [ObservableProperty] private HoldingRowViewModel? _holdingsTotal;
+    [ObservableProperty] private ClosedPositionRowViewModel? _closedPositionsTotal;
 
     public bool HasYearlySummaryTotal => YearlySummaryTotal is not null;
     public bool HasHoldingsTotal => HoldingsTotal is not null;
+    public bool HasClosedPositions => ClosedPositions.Count > 0;
+    public bool HasClosedPositionsTotal => ClosedPositionsTotal is not null;
 
     partial void OnYearlySummaryTotalChanged(YearlyPortfolioRowViewModel? value) => OnPropertyChanged(nameof(HasYearlySummaryTotal));
     partial void OnHoldingsTotalChanged(HoldingRowViewModel? value) => OnPropertyChanged(nameof(HasHoldingsTotal));
+    partial void OnClosedPositionsTotalChanged(ClosedPositionRowViewModel? value) => OnPropertyChanged(nameof(HasClosedPositionsTotal));
 
     public ObservableCollection<YearlyPortfolioRowViewModel> YearlySummaryRows { get; } = [];
     public ObservableCollection<HoldingRowViewModel> Holdings { get; } = [];
+    public ObservableCollection<ClosedPositionRowViewModel> ClosedPositions { get; } = [];
 
     public PortfolioViewModel(
         SecuritiesStore store,
@@ -166,20 +284,45 @@ public sealed partial class PortfolioViewModel : ViewModelBase
     public override void OnNavigatedTo() => Refresh();
 
     [RelayCommand]
+    private void SelectResolution(string resolution)
+    {
+        if (!HasDailyData && resolution != "Monthly") return;
+        SelectedResolution = resolution;
+        NotifyResolutionFlags();
+        BuildPortfolio();
+    }
+
+    private void NotifyResolutionFlags()
+    {
+        OnPropertyChanged(nameof(IsResolutionDaily));
+        OnPropertyChanged(nameof(IsResolutionWeekly));
+        OnPropertyChanged(nameof(IsResolutionMonthly));
+    }
+
+    [RelayCommand]
     private async Task FetchCurrentPricesAsync()
     {
         if (IsFetching) return;
         IsFetching = true;
+        FetchButtonText = "Refreshing...";
         try
         {
-            var (updated, errors) = await _priceRefresh.FetchCurrentPortfolioPricesAsync();
+            var progress = new Progress<string>(msg =>
+                Dispatcher.UIThread.Post(() => FetchButtonText = msg));
+
+            // Rate-limit-safe incremental daily + intraday refresh (also derives monthly closes with zero extra HTTP calls)
+            var (updated, errors) = await _priceRefresh.RefreshPerformancePricesAsync(
+                includeBenchmarks: false,
+                progress: progress);
+
             if (errors.Count > 0)
-                _notifications.ShowWarning("Price Fetch Completed with Warnings", $"Updated {updated} security(s). Errors: {string.Join("; ", errors)}");
+                _notifications.ShowWarning("Price Refresh Completed with Warnings", $"Updated {updated} security(s). Errors: {string.Join("; ", errors)}");
             else
-                _notifications.ShowSuccess("Prices Updated", $"Fetched latest prices for {updated} active holding(s).");
+                _notifications.ShowSuccess("Prices Updated", $"Refreshed daily, intraday & monthly prices for {updated} security(s).");
         }
         finally
         {
+            FetchButtonText = "Refresh Prices";
             IsFetching = false;
         }
     }
@@ -194,42 +337,238 @@ public sealed partial class PortfolioViewModel : ViewModelBase
         var currency = _settings.Currency;
         var privacy = _settings.PrivacyMode;
 
+        var greenBrush = ChartHelpers.ParseBrush("#2D8E50");
+        var redBrush = ChartHelpers.ParseBrush("#E05252");
+        var blueBrush = ChartHelpers.ParseBrush("#1791E8");
+        var lossBrush = ChartHelpers.ParseBrush("#E03131");
+        var neutralBrush = ChartHelpers.ParseBrush("#C1C2C5");
+
         var perf = PortfolioPerformance.Compute(
             _store.Securities,
             _store.SecurityTransactions,
             _store.SecurityPriceCache);
 
-        NetInvestedDisplay = CurrencyFormatter.FormatCents(perf.NetInvestedCents, currency, false, privacy);
-        TotalGainLossDisplay = CurrencyFormatter.FormatCents(perf.TotalGainLossCents, currency, false, privacy);
-        TotalGainLossPctDisplay = perf.TotalGainLossPct.HasValue
-            ? CurrencyFormatter.FormatPercent(perf.TotalGainLossPct.Value, signed: false, decimals: 2)
+        var pos = PositionAnalytics.Compute(
+            _store.Securities,
+            _store.SecurityTransactions,
+            _store.SecurityPriceCache,
+            _store.SecurityPerformancePrices,
+            _store.SecurityPerformanceIntradayPrices);
+
+        var dailyPerf = DailyPortfolioPerformance.Compute(
+            _store.Securities,
+            _store.SecurityTransactions,
+            _store.SecurityPerformancePrices,
+            _store.SecurityPriceCache);
+
+        HasDailyData = dailyPerf.HasDailyData;
+        NotifyResolutionFlags();
+
+        // Portfolio Value & Gain/Loss (using freshest position valuation)
+        long currentValueCents = pos.ActivePositions.Count > 0 ? pos.TotalCurrentValueCents : perf.CurrentValueCents;
+        long totalGainCents = currentValueCents - perf.NetInvestedCents;
+        double? totalGainPct = perf.NetInvestedCents != 0
+            ? (double)totalGainCents / perf.NetInvestedCents
+            : perf.TotalGainLossPct;
+
+        PortfolioValueDisplay = CurrencyFormatter.FormatCents(currentValueCents, currency, false, privacy);
+        NetInvestedSubDisplay = $"Invested: {CurrencyFormatter.FormatCents(perf.NetInvestedCents, currency, false, privacy)}";
+
+        if (pos.PortfolioDayChangeCents.HasValue && pos.PortfolioDayChangePct.HasValue)
+        {
+            HasDayChange = true;
+            var sign = pos.PortfolioDayChangeCents.Value > 0 ? "+" : "";
+            var amtStr = CurrencyFormatter.FormatCents(pos.PortfolioDayChangeCents.Value, currency, false, privacy);
+            var pctStr = CurrencyFormatter.FormatPercent(pos.PortfolioDayChangePct.Value, signed: true, decimals: 2);
+            DayChangeSubDisplay = $"1D: {sign}{amtStr} ({pctStr})";
+            DayChangeBrush = pos.PortfolioDayChangeCents.Value >= 0 ? greenBrush : redBrush;
+        }
+        else
+        {
+            HasDayChange = false;
+            DayChangeSubDisplay = string.Empty;
+        }
+
+        TotalGainLossDisplay = CurrencyFormatter.FormatCents(totalGainCents, currency, false, privacy);
+        TotalGainLossPctDisplay = totalGainPct.HasValue
+            ? CurrencyFormatter.FormatPercent(totalGainPct.Value, signed: true, decimals: 2)
             : "—";
-        GainLossBrush = perf.TotalGainLossCents >= 0
-            ? ChartHelpers.ParseBrush("#2D8E50")
-            : ChartHelpers.ParseBrush("#E05252");
+        GainLossBrush = totalGainCents >= 0 ? greenBrush : redBrush;
 
-        AnnReturnDisplay = perf.AnnualizedTwr.HasValue
-            ? CurrencyFormatter.FormatPercent(perf.AnnualizedTwr.Value, signed: false, decimals: 2)
+        if (pos.TotalRealizedGainCents != 0)
+        {
+            var unr = CurrencyFormatter.FormatCents(pos.TotalUnrealizedGainCents, currency, true, privacy);
+            var rel = CurrencyFormatter.FormatCents(pos.TotalRealizedGainCents, currency, true, privacy);
+            GainBreakdownDisplay = $"Unrl {unr} · Rlzd {rel}";
+        }
+        else
+        {
+            GainBreakdownDisplay = string.Empty;
+        }
+
+        // Annualized TWR + XIRR
+        double? annTwr = dailyPerf.HasDailyData && dailyPerf.AnnualizedTwr.HasValue
+            ? dailyPerf.AnnualizedTwr
+            : perf.AnnualizedTwr;
+
+        AnnReturnDisplay = annTwr.HasValue
+            ? CurrencyFormatter.FormatPercent(annTwr.Value, signed: false, decimals: 2)
             : "—";
-        AnnReturnBrush = (perf.AnnualizedTwr ?? 0) >= 0
-            ? ChartHelpers.ParseBrush("#2D8E50")
-            : ChartHelpers.ParseBrush("#E05252");
+        AnnReturnBrush = (annTwr ?? 0) >= 0 ? greenBrush : redBrush;
 
-        MaxDrawdownDisplay = CurrencyFormatter.FormatPercent(perf.MaxDrawdown, signed: false, decimals: 2);
+        XirrSubDisplay = pos.Xirr.HasValue
+            ? $"XIRR: {CurrencyFormatter.FormatPercent(pos.Xirr.Value, signed: false, decimals: 2)}"
+            : "XIRR: —";
 
-        // Chart 1: TWR Over Time (line starts flush at X=0, zero dots)
-        var yearMonths = perf.Checkpoints.Select(c => c.YearMonth).ToList();
-        var groups = ChartTickCalculator.ComputeYearGroups(yearMonths);
-        var twrVals = perf.TwrOverTime.Select(p => p.Twr * 100.0).ToArray();
-        double minTwr = twrVals.Length > 0 ? Math.Min(0, twrVals.Min()) : -10;
-        double maxTwr = twrVals.Length > 0 ? Math.Max(10, twrVals.Max()) : 10;
+        // Max Drawdown (daily if available, else monthly) + Fees
+        double maxDd = dailyPerf.HasDailyData ? dailyPerf.MaxDrawdown : perf.MaxDrawdown;
+        MaxDrawdownDisplay = CurrencyFormatter.FormatPercent(maxDd, signed: false, decimals: 2);
+
+        var feeStr = CurrencyFormatter.FormatCents(pos.TotalFeesCents, currency, false, privacy);
+        FeesSubDisplay = pos.FeeDragPct.HasValue
+            ? $"Fees: {feeStr} ({CurrencyFormatter.FormatPercent(pos.FeeDragPct.Value, signed: false, decimals: 2)})"
+            : $"Fees: {feeStr}";
+
+        // Chart 1 & Chart 2: TWR + Drawdown (Daily / Weekly / Monthly)
+        BuildTwrAndDrawdownCharts(perf, dailyPerf, greenBrush, redBrush);
+
+        // Chart 3: Portfolio Value Over Time (monthly stacked bars)
+        BuildValueChart(perf, currency, privacy, blueBrush, greenBrush, lossBrush);
+
+        // Yearly Summary Table
+        BuildYearlySummaryTable(perf, currency, privacy, greenBrush, redBrush, blueBrush, neutralBrush);
+
+        // Current Holdings Table (with avg cost, cost basis, unrealized P&L)
+        BuildHoldingsTable(pos, perf, currency, privacy, greenBrush, redBrush, neutralBrush);
+
+        // Closed Positions Table
+        BuildClosedPositionsTable(pos, currency, privacy, greenBrush, redBrush, neutralBrush);
+    }
+
+    private void BuildTwrAndDrawdownCharts(
+        PortfolioPerformanceResult monthlyPerf,
+        DailyPortfolioResult dailyPerf,
+        IBrush greenBrush,
+        IBrush redBrush)
+    {
+        var res = EffectiveResolution;
+
+        if (dailyPerf.HasDailyData && res is "Daily" or "Weekly")
+        {
+            var pts = res == "Weekly" ? dailyPerf.WeeklyPoints : dailyPerf.DailyPoints;
+            var dates = pts.Select(p => p.Date).ToList();
+            var groups = ChartTickCalculator.ComputeYearGroups(dates);
+            var twrVals = pts.Select(p => p.Twr * 100.0).ToArray();
+            var ddVals = pts.Select(p => p.Drawdown * 100.0).ToArray();
+
+            ResolutionNote = res == "Daily"
+                ? $"Daily resolution ({pts.Count:N0} trading days)"
+                : $"Weekly resolution ({pts.Count:N0} weeks)";
+
+            double minTwr = twrVals.Length > 0 ? Math.Min(0, twrVals.Min()) : -10;
+            double maxTwr = twrVals.Length > 0 ? Math.Max(10, twrVals.Max()) : 10;
+
+            TwrSeries =
+            [
+                new LineSeries<double>
+                {
+                    Name = "TWR",
+                    Values = twrVals,
+                    Stroke = new SolidColorPaint(ChartHelpers.ParseSkColor("#2D8E50"), 1.8f),
+                    Fill = null,
+                    GeometrySize = 0,
+                    GeometryFill = null,
+                    GeometryStroke = null,
+                    IsHoverable = false,
+                    LineSmoothness = 0
+                }
+            ];
+            TwrXAxes = ChartHelpers.BuildDailyDualXAxes(dates, isLineChart: true);
+            var (twrYAxes, twrMinY) = ChartHelpers.BuildPercentYAxis(minTwr, maxTwr);
+            TwrYAxes = twrYAxes;
+            TwrSections = ChartHelpers.BuildYearBandSections(
+                groups,
+                minX: 0,
+                maxX: Math.Max(1, dates.Count - 1),
+                minY: twrMinY).ToArray();
+
+            TwrTooltipProvider = idx =>
+            {
+                if (idx < 0 || idx >= pts.Count) return null;
+                var pt = pts[idx];
+                var valBrush = pt.Twr >= 0 ? greenBrush : redBrush;
+                return new ChartTooltipData(
+                    pt.Date,
+                    [new ChartTooltipRow(greenBrush, "TWR", CurrencyFormatter.FormatPercent(pt.Twr, signed: true, decimals: 2), valBrush)],
+                    LineMarkers: [new ChartHoverMarker(pt.Twr * 100.0, greenBrush)]);
+            };
+
+            // Underwater / Drawdown Chart
+            double minDd = ddVals.Length > 0 ? ddVals.Min() : -5.0;
+            DrawdownSeries =
+            [
+                new LineSeries<double>
+                {
+                    Name = "Drawdown",
+                    Values = ddVals,
+                    Stroke = new SolidColorPaint(ChartHelpers.ParseSkColor("#E05252"), 1.6f),
+                    Fill = new SolidColorPaint(new SKColor(224, 82, 82, 42)),
+                    GeometrySize = 0,
+                    GeometryFill = null,
+                    GeometryStroke = null,
+                    IsHoverable = false,
+                    LineSmoothness = 0
+                }
+            ];
+            DrawdownXAxes = ChartHelpers.BuildDailyDualXAxes(dates, isLineChart: true);
+            var (ddYAxes, ddMinY) = ChartHelpers.BuildDrawdownYAxis(minDd);
+            DrawdownYAxes = ddYAxes;
+            DrawdownSections = ChartHelpers.BuildYearBandSections(
+                groups,
+                minX: 0,
+                maxX: Math.Max(1, dates.Count - 1),
+                minY: ddMinY).ToArray();
+
+            DrawdownTooltipProvider = idx =>
+            {
+                if (idx < 0 || idx >= pts.Count) return null;
+                var pt = pts[idx];
+                return new ChartTooltipData(
+                    pt.Date,
+                    [new ChartTooltipRow(redBrush, "Drawdown", CurrencyFormatter.FormatPercent(pt.Drawdown, signed: false, decimals: 2), redBrush)],
+                    LineMarkers: [new ChartHoverMarker(pt.Drawdown * 100.0, redBrush)]);
+            };
+            return;
+        }
+
+        // Monthly fallback / selection
+        var yearMonths = monthlyPerf.Checkpoints.Select(c => c.YearMonth).ToList();
+        var mGroups = ChartTickCalculator.ComputeYearGroups(yearMonths);
+        var mTwrVals = monthlyPerf.TwrOverTime.Select(p => p.Twr * 100.0).ToArray();
+
+        ResolutionNote = dailyPerf.HasDailyData
+            ? $"Monthly resolution ({yearMonths.Count} months)"
+            : $"Monthly resolution ({yearMonths.Count} months · Refresh prices for daily data)";
+
+        // Compute monthly drawdown series from TWR index
+        var mDdVals = new double[monthlyPerf.TwrOverTime.Count];
+        double mPeak = 1.0;
+        for (int i = 0; i < monthlyPerf.TwrOverTime.Count; i++)
+        {
+            double w = 1.0 + monthlyPerf.TwrOverTime[i].Twr;
+            if (w > mPeak) mPeak = w;
+            mDdVals[i] = mPeak > 0 ? ((w - mPeak) / mPeak) * 100.0 : 0.0;
+        }
+
+        double mMinTwr = mTwrVals.Length > 0 ? Math.Min(0, mTwrVals.Min()) : -10;
+        double mMaxTwr = mTwrVals.Length > 0 ? Math.Max(10, mTwrVals.Max()) : 10;
 
         TwrSeries =
         [
             new LineSeries<double>
             {
                 Name = "TWR",
-                Values = twrVals,
+                Values = mTwrVals,
                 Stroke = new SolidColorPaint(ChartHelpers.ParseSkColor("#2D8E50"), 2),
                 Fill = null,
                 GeometrySize = 0,
@@ -240,20 +579,18 @@ public sealed partial class PortfolioViewModel : ViewModelBase
             }
         ];
         TwrXAxes = ChartHelpers.BuildMonthlyDualXAxes(yearMonths, isLineChart: true);
-        var (twrYAxes, twrMinY) = ChartHelpers.BuildPercentYAxis(minTwr, maxTwr);
-        TwrYAxes = twrYAxes;
+        var (mTwrYAxes, mTwrMinY) = ChartHelpers.BuildPercentYAxis(mMinTwr, mMaxTwr);
+        TwrYAxes = mTwrYAxes;
         TwrSections = ChartHelpers.BuildYearBandSections(
-            groups,
+            mGroups,
             minX: 0,
             maxX: Math.Max(1, yearMonths.Count - 1),
-            minY: twrMinY).ToArray();
+            minY: mTwrMinY).ToArray();
 
-        var greenBrush = ChartHelpers.ParseBrush("#2D8E50");
-        var redBrush = ChartHelpers.ParseBrush("#E05252");
         TwrTooltipProvider = idx =>
         {
-            if (idx < 0 || idx >= perf.TwrOverTime.Count) return null;
-            var pt = perf.TwrOverTime[idx];
+            if (idx < 0 || idx >= monthlyPerf.TwrOverTime.Count) return null;
+            var pt = monthlyPerf.TwrOverTime[idx];
             var valBrush = pt.Twr >= 0 ? greenBrush : redBrush;
             return new ChartTooltipData(
                 pt.YearMonth,
@@ -261,7 +598,54 @@ public sealed partial class PortfolioViewModel : ViewModelBase
                 LineMarkers: [new ChartHoverMarker(pt.Twr * 100.0, greenBrush)]);
         };
 
-        // Chart 2: Portfolio Value Over Time (Cost Basis + Positive Gain green / Negative Loss red)
+        double mMinDd = mDdVals.Length > 0 ? mDdVals.Min() : -5.0;
+        DrawdownSeries =
+        [
+            new LineSeries<double>
+            {
+                Name = "Drawdown",
+                Values = mDdVals,
+                Stroke = new SolidColorPaint(ChartHelpers.ParseSkColor("#E05252"), 1.8f),
+                Fill = new SolidColorPaint(new SKColor(224, 82, 82, 42)),
+                GeometrySize = 0,
+                GeometryFill = null,
+                GeometryStroke = null,
+                IsHoverable = false,
+                LineSmoothness = 0.25
+            }
+        ];
+        DrawdownXAxes = ChartHelpers.BuildMonthlyDualXAxes(yearMonths, isLineChart: true);
+        var (mDdYAxes, mDdMinY) = ChartHelpers.BuildDrawdownYAxis(mMinDd);
+        DrawdownYAxes = mDdYAxes;
+        DrawdownSections = ChartHelpers.BuildYearBandSections(
+            mGroups,
+            minX: 0,
+            maxX: Math.Max(1, yearMonths.Count - 1),
+            minY: mDdMinY).ToArray();
+
+        DrawdownTooltipProvider = idx =>
+        {
+            if (idx < 0 || idx >= monthlyPerf.TwrOverTime.Count) return null;
+            var ym = monthlyPerf.TwrOverTime[idx].YearMonth;
+            double ddFrac = mDdVals[idx] / 100.0;
+            return new ChartTooltipData(
+                ym,
+                [new ChartTooltipRow(redBrush, "Drawdown", CurrencyFormatter.FormatPercent(ddFrac, signed: false, decimals: 2), redBrush)],
+                LineMarkers: [new ChartHoverMarker(mDdVals[idx], redBrush)]);
+        };
+    }
+
+    private void BuildValueChart(
+        PortfolioPerformanceResult perf,
+        string currency,
+        bool privacy,
+        IBrush blueBrush,
+        IBrush greenBrush,
+        IBrush lossBrush)
+    {
+        var yearMonths = perf.Checkpoints.Select(c => c.YearMonth).ToList();
+        var groups = ChartTickCalculator.ComputeYearGroups(yearMonths);
+
         var costBasisVals = perf.Checkpoints.Select(c => Math.Max(0.0, c.CostBasisCents / 100.0)).ToArray();
         var posGainVals = perf.Checkpoints.Select(c => c.GainLossCents > 0 ? c.GainLossCents / 100.0 : 0.0).ToArray();
         var negLossVals = perf.Checkpoints.Select(c => c.GainLossCents < 0 ? Math.Abs(c.GainLossCents) / 100.0 : 0.0).ToArray();
@@ -312,8 +696,6 @@ public sealed partial class PortfolioViewModel : ViewModelBase
             maxX: Math.Max(0.5, yearMonths.Count - 0.5),
             minY: valMinY).ToArray();
 
-        var blueBrush = ChartHelpers.ParseBrush("#1791E8");
-        var lossBrush = ChartHelpers.ParseBrush("#E03131");
         ValueTooltipProvider = idx =>
         {
             if (idx < 0 || idx >= perf.Checkpoints.Count) return null;
@@ -328,94 +710,203 @@ public sealed partial class PortfolioViewModel : ViewModelBase
                 "Total",
                 CurrencyFormatter.FormatCents(cp.TotalValueCents, currency, false, privacy));
         };
+    }
 
-        // Yearly Summary Table
-        var neutralBrush = ChartHelpers.ParseBrush("#C1C2C5");
+    private void BuildYearlySummaryTable(
+        PortfolioPerformanceResult perf,
+        string currency,
+        bool privacy,
+        IBrush greenBrush,
+        IBrush redBrush,
+        IBrush blueBrush,
+        IBrush neutralBrush)
+    {
         YearlySummaryRows.Clear();
         YearlySummaryTotal = null;
-        if (perf.YearlySummary.Count > 0)
+        if (perf.YearlySummary.Count == 0) return;
+
+        foreach (var r in perf.YearlySummary.Reverse())
         {
-            foreach (var r in perf.YearlySummary.Reverse())
-            {
-                YearlySummaryRows.Add(new YearlyPortfolioRowViewModel(
-                    r.Year,
-                    r.StartingValueCents,
-                    r.NetChangeCents,
-                    r.ContributionsCents,
-                    r.GainCents,
-                    r.Year.ToString(),
-                    CurrencyFormatter.FormatCents(r.StartingValueCents, currency, false, privacy),
-                    CurrencyFormatter.FormatCents(r.NetChangeCents, currency, false, privacy),
-                    r.NetChangeCents > 0 ? greenBrush : r.NetChangeCents < 0 ? redBrush : neutralBrush,
-                    CurrencyFormatter.FormatCents(r.ContributionsCents, currency, false, privacy),
-                    r.ContributionsCents > 0 ? blueBrush : r.ContributionsCents < 0 ? redBrush : neutralBrush,
-                    CurrencyFormatter.FormatCents(r.GainCents, currency, false, privacy),
-                    r.GainCents > 0 ? greenBrush : r.GainCents < 0 ? redBrush : neutralBrush));
-            }
-
-            long totalNetChange = perf.YearlySummary.Sum(r => r.NetChangeCents);
-            long totalContributions = perf.YearlySummary.Sum(r => r.ContributionsCents);
-            long totalGain = perf.YearlySummary.Sum(r => r.GainCents);
-
-            YearlySummaryTotal = new YearlyPortfolioRowViewModel(
-                0,
-                0,
-                totalNetChange,
-                totalContributions,
-                totalGain,
-                "Total",
-                "—",
-                CurrencyFormatter.FormatCents(totalNetChange, currency, false, privacy),
-                totalNetChange > 0 ? greenBrush : totalNetChange < 0 ? redBrush : neutralBrush,
-                CurrencyFormatter.FormatCents(totalContributions, currency, false, privacy),
-                totalContributions > 0 ? blueBrush : totalContributions < 0 ? redBrush : neutralBrush,
-                CurrencyFormatter.FormatCents(totalGain, currency, false, privacy),
-                totalGain > 0 ? greenBrush : totalGain < 0 ? redBrush : neutralBrush,
-                isTotalRow: true);
+            YearlySummaryRows.Add(new YearlyPortfolioRowViewModel(
+                r.Year,
+                r.StartingValueCents,
+                r.NetChangeCents,
+                r.ContributionsCents,
+                r.GainCents,
+                r.Year.ToString(),
+                CurrencyFormatter.FormatCents(r.StartingValueCents, currency, false, privacy),
+                CurrencyFormatter.FormatCents(r.NetChangeCents, currency, false, privacy),
+                r.NetChangeCents > 0 ? greenBrush : r.NetChangeCents < 0 ? redBrush : neutralBrush,
+                CurrencyFormatter.FormatCents(r.ContributionsCents, currency, false, privacy),
+                r.ContributionsCents > 0 ? blueBrush : r.ContributionsCents < 0 ? redBrush : neutralBrush,
+                CurrencyFormatter.FormatCents(r.GainCents, currency, false, privacy),
+                r.GainCents > 0 ? greenBrush : r.GainCents < 0 ? redBrush : neutralBrush));
         }
 
-        // Current Holdings Table
+        long totalNetChange = perf.YearlySummary.Sum(r => r.NetChangeCents);
+        long totalContributions = perf.YearlySummary.Sum(r => r.ContributionsCents);
+        long totalGain = perf.YearlySummary.Sum(r => r.GainCents);
+
+        YearlySummaryTotal = new YearlyPortfolioRowViewModel(
+            0,
+            0,
+            totalNetChange,
+            totalContributions,
+            totalGain,
+            "Total",
+            "—",
+            CurrencyFormatter.FormatCents(totalNetChange, currency, false, privacy),
+            totalNetChange > 0 ? greenBrush : totalNetChange < 0 ? redBrush : neutralBrush,
+            CurrencyFormatter.FormatCents(totalContributions, currency, false, privacy),
+            totalContributions > 0 ? blueBrush : totalContributions < 0 ? redBrush : neutralBrush,
+            CurrencyFormatter.FormatCents(totalGain, currency, false, privacy),
+            totalGain > 0 ? greenBrush : totalGain < 0 ? redBrush : neutralBrush,
+            isTotalRow: true);
+    }
+
+    private void BuildHoldingsTable(
+        PositionAnalyticsResult pos,
+        PortfolioPerformanceResult perf,
+        string currency,
+        bool privacy,
+        IBrush greenBrush,
+        IBrush redBrush,
+        IBrush neutralBrush)
+    {
         Holdings.Clear();
         HoldingsTotal = null;
-        if (perf.LatestCheckpoint is { } latest)
-        {
-            HoldingsHeader = $"Current Holdings ({latest.YearMonth})";
-            long totalVal = latest.TotalValueCents;
 
-            foreach (var h in latest.Holdings.OrderByDescending(x => x.ValueCents))
-            {
-                double pct = totalVal > 0 ? (double)h.ValueCents / totalVal : 0.0;
-                var secDisp = string.IsNullOrWhiteSpace(h.Label) ? h.Ticker : $"{h.Ticker} — {h.Label}";
-                Holdings.Add(new HoldingRowViewModel(
-                    pct,
-                    h.Units,
-                    h.Price,
-                    h.ValueCents,
-                    secDisp,
-                    CurrencyFormatter.FormatPercent(pct, signed: false, decimals: 2),
-                    SecuritiesMath.UnitsToDisplay(h.Units, privacy),
-                    SecuritiesMath.PriceToDisplay(h.Price, currency),
-                    CurrencyFormatter.FormatCents(h.ValueCents, currency, false, privacy)));
-            }
-
-            if (latest.Holdings.Count > 0)
-            {
-                HoldingsTotal = new HoldingRowViewModel(
-                    1.0,
-                    0,
-                    0,
-                    totalVal,
-                    "Total",
-                    "100.00%",
-                    "",
-                    "",
-                    CurrencyFormatter.FormatCents(totalVal, currency, false, privacy),
-                    isTotalRow: true);
-            }
-        }
-        else
+        if (pos.ActivePositions.Count == 0)
         {
             HoldingsHeader = "Current Holdings";
+            return;
+        }
+
+        var asOf = pos.ValuationDate ?? perf.LatestCheckpoint?.YearMonth;
+        HoldingsHeader = string.IsNullOrWhiteSpace(asOf)
+            ? "Current Holdings"
+            : $"Current Holdings (as of {asOf})";
+
+        long totalVal = pos.TotalCurrentValueCents;
+        foreach (var h in pos.ActivePositions)
+        {
+            double pct = totalVal > 0 ? (double)h.CurrentValueCents / totalVal : 0.0;
+            var secDisp = string.IsNullOrWhiteSpace(h.Label) ? h.Ticker : $"{h.Ticker} — {h.Label}";
+            var gBrush = h.UnrealizedGainCents > 0 ? greenBrush : h.UnrealizedGainCents < 0 ? redBrush : neutralBrush;
+
+            Holdings.Add(new HoldingRowViewModel(
+                pct,
+                h.Units,
+                h.AvgCostPrice,
+                h.CurrentPrice,
+                h.CostBasisCents,
+                h.CurrentValueCents,
+                h.UnrealizedGainCents,
+                h.UnrealizedGainPct ?? 0.0,
+                secDisp,
+                CurrencyFormatter.FormatPercent(pct, signed: false, decimals: 1),
+                SecuritiesMath.UnitsToDisplay(h.Units, privacy),
+                SecuritiesMath.PriceToDisplay(h.AvgCostPrice, currency),
+                SecuritiesMath.PriceToDisplay(h.CurrentPrice, currency),
+                CurrencyFormatter.FormatCents(h.CostBasisCents, currency, false, privacy),
+                CurrencyFormatter.FormatCents(h.CurrentValueCents, currency, false, privacy),
+                CurrencyFormatter.FormatCents(h.UnrealizedGainCents, currency, false, privacy),
+                h.UnrealizedGainPct.HasValue
+                    ? CurrencyFormatter.FormatPercent(h.UnrealizedGainPct.Value, signed: true, decimals: 1)
+                    : "—",
+                gBrush));
+        }
+
+        double totalUnrlPct = pos.TotalCostBasisCents > 0
+            ? (double)pos.TotalUnrealizedGainCents / pos.TotalCostBasisCents
+            : 0.0;
+        var totalGainBrush = pos.TotalUnrealizedGainCents > 0 ? greenBrush : pos.TotalUnrealizedGainCents < 0 ? redBrush : neutralBrush;
+
+        HoldingsTotal = new HoldingRowViewModel(
+            1.0,
+            0,
+            0,
+            0,
+            pos.TotalCostBasisCents,
+            totalVal,
+            pos.TotalUnrealizedGainCents,
+            totalUnrlPct,
+            "Total",
+            "100.0%",
+            "",
+            "",
+            "",
+            CurrencyFormatter.FormatCents(pos.TotalCostBasisCents, currency, false, privacy),
+            CurrencyFormatter.FormatCents(totalVal, currency, false, privacy),
+            CurrencyFormatter.FormatCents(pos.TotalUnrealizedGainCents, currency, false, privacy),
+            pos.TotalCostBasisCents > 0
+                ? CurrencyFormatter.FormatPercent(totalUnrlPct, signed: true, decimals: 1)
+                : "—",
+            totalGainBrush,
+            isTotalRow: true);
+    }
+
+    private void BuildClosedPositionsTable(
+        PositionAnalyticsResult pos,
+        string currency,
+        bool privacy,
+        IBrush greenBrush,
+        IBrush redBrush,
+        IBrush neutralBrush)
+    {
+        ClosedPositions.Clear();
+        ClosedPositionsTotal = null;
+
+        foreach (var c in pos.ClosedPositions)
+        {
+            var secDisp = string.IsNullOrWhiteSpace(c.Label) ? c.Ticker : $"{c.Ticker} — {c.Label}";
+            var gBrush = c.RealizedGainCents > 0 ? greenBrush : c.RealizedGainCents < 0 ? redBrush : neutralBrush;
+
+            ClosedPositions.Add(new ClosedPositionRowViewModel(
+                secDisp,
+                $"{c.FirstTradeDate} → {c.LastTradeDate}",
+                c.LastTradeDate,
+                c.TotalBoughtCents,
+                c.TotalSoldCents,
+                c.TotalFeesCents,
+                c.RealizedGainCents,
+                c.RealizedGainPct ?? 0.0,
+                CurrencyFormatter.FormatCents(c.TotalBoughtCents, currency, false, privacy),
+                CurrencyFormatter.FormatCents(c.TotalSoldCents, currency, false, privacy),
+                CurrencyFormatter.FormatCents(c.TotalFeesCents, currency, false, privacy),
+                CurrencyFormatter.FormatCents(c.RealizedGainCents, currency, false, privacy),
+                c.RealizedGainPct.HasValue
+                    ? CurrencyFormatter.FormatPercent(c.RealizedGainPct.Value, signed: true, decimals: 1)
+                    : "—",
+                gBrush));
+        }
+
+        OnPropertyChanged(nameof(HasClosedPositions));
+
+        if (pos.ClosedPositions.Count > 0)
+        {
+            long sumBought = pos.ClosedPositions.Sum(c => c.TotalBoughtCents);
+            long sumSold = pos.ClosedPositions.Sum(c => c.TotalSoldCents);
+            long sumFees = pos.ClosedPositions.Sum(c => c.TotalFeesCents);
+            long sumRealized = pos.ClosedPositions.Sum(c => c.RealizedGainCents);
+            double sumPct = sumBought > 0 ? (double)sumRealized / sumBought : 0.0;
+            var totalBrush = sumRealized > 0 ? greenBrush : sumRealized < 0 ? redBrush : neutralBrush;
+
+            ClosedPositionsTotal = new ClosedPositionRowViewModel(
+                "Total",
+                "",
+                "",
+                sumBought,
+                sumSold,
+                sumFees,
+                sumRealized,
+                sumPct,
+                CurrencyFormatter.FormatCents(sumBought, currency, false, privacy),
+                CurrencyFormatter.FormatCents(sumSold, currency, false, privacy),
+                CurrencyFormatter.FormatCents(sumFees, currency, false, privacy),
+                CurrencyFormatter.FormatCents(sumRealized, currency, false, privacy),
+                sumBought > 0 ? CurrencyFormatter.FormatPercent(sumPct, signed: true, decimals: 1) : "—",
+                totalBrush);
         }
     }
 }

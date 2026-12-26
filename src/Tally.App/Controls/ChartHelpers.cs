@@ -149,6 +149,72 @@ public static class ChartHelpers
         return [bottomAxis, topAxis];
     }
 
+    public static Axis[] BuildDailyDualXAxes(IReadOnlyList<string> dates, bool isLineChart)
+    {
+        int count = dates.Count;
+        double minLimit = isLineChart ? 0 : -0.5;
+        double maxLimit = isLineChart ? Math.Max(1, count - 1) : Math.Max(0.5, count - 0.5);
+
+        var groups = ChartTickCalculator.ComputeYearGroups(dates);
+        var monthLabels = ChartTickCalculator.ComputeDailyDateTickLabels(dates);
+        var yearLabels = ChartTickCalculator.ComputeYearTickLabels(dates, groups);
+
+        var bottomAxis = new Axis
+        {
+            Labels = monthLabels,
+            LabelsRotation = -45,
+            MinLimit = minLimit,
+            MaxLimit = maxLimit,
+            MinStep = 1,
+            ForceStepToMin = true,
+            TextSize = 12,
+            LabelsPaint = MutedLabelPaint,
+            SeparatorsPaint = null,
+            TicksPaint = null,
+            ShowSeparatorLines = false,
+            Padding = new Padding(2, 6, 2, 0)
+        };
+
+        var topAxis = new Axis
+        {
+            Position = AxisPosition.End,
+            Labels = yearLabels,
+            MinLimit = minLimit,
+            MaxLimit = maxLimit,
+            MinStep = 1,
+            ForceStepToMin = true,
+            TextSize = 13,
+            LabelsPaint = YearLabelPaint,
+            SeparatorsPaint = null,
+            TicksPaint = null,
+            ShowSeparatorLines = false,
+            Padding = new Padding(2, 0, 2, 4)
+        };
+
+        return [bottomAxis, topAxis];
+    }
+
+    public static (Axis[] Axes, double MinY) BuildDrawdownYAxis(double minDrawdownPct)
+    {
+        double clampedMin = Math.Min(-2.0, minDrawdownPct);
+        var (minY, _, step) = ComputeNiceBounds(clampedMin, 0.0, 3);
+        var axis = new Axis
+        {
+            MinLimit = minY,
+            MaxLimit = 0.0,
+            MinStep = step,
+            ForceStepToMin = true,
+            TextSize = 12.5,
+            LabelsPaint = MutedLabelPaint,
+            SeparatorsPaint = DashedGridPaint,
+            ZeroPaint = AxisSpinePaint,
+            TicksPaint = AxisSpinePaint,
+            Padding = new Padding(0, 0, 6, 0),
+            Labeler = value => $"{value:0}%"
+        };
+        return ([axis], minY);
+    }
+
     public static Axis[] BuildCategoryXAxis(
         IReadOnlyList<string> labels,
         bool isLineChart = false,

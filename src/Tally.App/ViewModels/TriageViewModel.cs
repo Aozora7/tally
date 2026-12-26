@@ -32,6 +32,17 @@ public sealed class TriageRowViewModel
     }
 }
 
+public sealed class TriageSuggestionChipViewModel
+{
+    public TriageSuggestion Suggestion { get; }
+    public string Label => $"{Suggestion.TargetName} · {Suggestion.Reason}";
+
+    public TriageSuggestionChipViewModel(TriageSuggestion suggestion)
+    {
+        Suggestion = suggestion;
+    }
+}
+
 public sealed partial class PillOptionViewModel : ObservableObject
 {
     public string? Id { get; }
@@ -98,11 +109,14 @@ public sealed partial class TriageViewModel : ViewModelBase
     private readonly SettingsStore _settings;
     private readonly IDialogService _dialogs;
     private readonly INotificationService _notifications;
+    private readonly INavigationService _navigation;
+    private readonly RulesViewModel _rulesVm;
 
     public ObservableCollection<TriageRowViewModel> Rows { get; } = [];
     public ObservableCollection<PillOptionViewModel> AccountPills { get; } = [];
     public ObservableCollection<PillOptionViewModel> CategoryPills { get; } = [];
     public ObservableCollection<PillOptionViewModel> TransferPills { get; } = [];
+    public ObservableCollection<TriageSuggestionChipViewModel> Suggestions { get; } = [];
 
     public ObservableCollection<Category> AvailableCategories { get; } = [];
     public ObservableCollection<Account> AvailableAccounts { get; } = [];
@@ -128,6 +142,7 @@ public sealed partial class TriageViewModel : ViewModelBase
     [ObservableProperty] private bool _isSplitBalanced;
     [ObservableProperty] private string? _validationMessage;
     [ObservableProperty] private bool _canSave;
+    [ObservableProperty] private bool _hasSuggestions;
 
     public bool HasSelection => SelectedRow is not null;
 
@@ -135,12 +150,16 @@ public sealed partial class TriageViewModel : ViewModelBase
         FinanceStore finance,
         SettingsStore settings,
         IDialogService dialogs,
-        INotificationService notifications)
+        INotificationService notifications,
+        INavigationService navigation,
+        RulesViewModel rulesVm)
     {
         _finance = finance;
         _settings = settings;
         _dialogs = dialogs;
         _notifications = notifications;
+        _navigation = navigation;
+        _rulesVm = rulesVm;
 
         _finance.Changed += Refresh;
         _settings.Changed += Refresh;
@@ -198,6 +217,7 @@ public sealed partial class TriageViewModel : ViewModelBase
             }
 
             SelectedRow = Rows.FirstOrDefault(r => r.Item.Id == prevSelectedId) ?? Rows.FirstOrDefault();
+            UpdateSuggestions();
         });
     }
 
@@ -232,6 +252,8 @@ public sealed partial class TriageViewModel : ViewModelBase
             SelectedAmountDisplay = string.Empty;
             ValidationMessage = null;
             CanSave = false;
+            Suggestions.Clear();
+            HasSuggestions = false;
             SyncPillSelection();
             return;
         }
@@ -245,7 +267,60 @@ public sealed partial class TriageViewModel : ViewModelBase
             SelectedAccountId = _finance.DefaultAccount?.Id;
 
         SyncPillSelection();
+        UpdateSuggestions();
         Validate();
+    }
+
+    private void UpdateSuggestions()
+    {
+        Suggestions.Clear();
+        if (SelectedRow is null)
+        {
+            HasSuggestions = false;
+            return;
+        }
+
+        var suggested = TriageSuggestionEngine.Suggest(
+            SelectedRow.Item,
+            _finance.Transactions,
+            _finance.Categories,
+            _finance.Accounts,
+            _finance.Rules,
+            maxSuggestions: 3);
+
+        foreach (var s in suggested)
+        {
+            Suggestions.Add(new TriageSuggestionChipViewModel(s));
+        }
+
+        HasSuggestions = Suggestions.Count > 0;
+    }
+
+    [RelayCommand]
+    private void ApplySuggestion(TriageSuggestionChipViewModel chip)
+    {
+        if (chip.Suggestion.Kind == TriageSuggestionKind.Category)
+        {
+            SelectedCategoryId = chip.Suggestion.TargetId;
+            SelectedTransferAccountId = null;
+        }
+        else
+        {
+            SelectedTransferAccountId = chip.Suggestion.TargetId;
+            SelectedCategoryId = null;
+        }
+
+        SyncPillSelection();
+        Validate();
+    }
+
+    [RelayCommand]
+    private void CreateRuleFromCurrent()
+    {
+        if (SelectedRow is null) return;
+        var currentItem = SelectedRow.Item with { Description = EditDescription.Trim() };
+        _rulesVm.OpenCreateFromTriage(currentItem, SelectedCategoryId, SelectedTransferAccountId);
+        _navigation.NavigateTo(NavRoute.Rules);
     }
 
     private void SyncPillSelection()

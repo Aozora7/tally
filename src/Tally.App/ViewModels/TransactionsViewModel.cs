@@ -250,6 +250,17 @@ public sealed partial class TransactionsViewModel : ViewModelBase
         ApplyFilters();
     }
 
+    public void InspectTransactionById(string transactionId)
+    {
+        ClearFilters();
+        var match = Rows.FirstOrDefault(r => r.Transaction.Id == transactionId);
+        if (match is not null)
+        {
+            SearchText = match.Transaction.Date;
+            OpenEdit(match);
+        }
+    }
+
     [RelayCommand]
     private void OpenAdd()
     {

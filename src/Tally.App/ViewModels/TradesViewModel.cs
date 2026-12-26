@@ -113,6 +113,14 @@ public sealed partial class TradesViewModel : ViewModelBase
         ApplyFilters();
     }
 
+    public void FilterBySecurityId(string securityId)
+    {
+        SearchText = string.Empty;
+        SetTypeFilter("All");
+        FilterSecurity = Securities.FirstOrDefault(s => s.Id == securityId);
+        ApplyFilters();
+    }
+
     [RelayCommand]
     private void ClearFilters()
     {

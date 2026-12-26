@@ -1,0 +1,173 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Tally.App.ViewModels"
+             xmlns:controls="using:Tally.App.Controls"
+             x:Class="Tally.App.Views.AuditView"
+             x:DataType="vm:AuditViewModel">
+  <DockPanel Margin="28,24">
+    <!-- Header -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,18">
+      <StackPanel Spacing="3">
+        <TextBlock Text="Data Audit" Classes="page-title" />
+        <TextBlock Text="Checks data integrity, potential duplicates, rule health, and portfolio price coverage." Classes="muted" />
+      </StackPanel>
+      <Button Grid.Column="1"
+              Content="Re-run Audit"
+              Classes="secondary"
+              VerticalAlignment="Center"
+              Command="{Binding RunAuditCommand}" />
+    </Grid>
+
+    <!-- 4 KPI Cards -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,*,*,*" ColumnSpacing="14" Margin="0,0,0,16">
+      <Border Grid.Column="0" Classes="kpi-card">
+        <StackPanel Spacing="4">
+          <TextBlock Text="ERRORS" Classes="kpi-label" />
+          <TextBlock Text="{Binding ErrorCount}" Classes="kpi-value" Foreground="{Binding ErrorCountBrush}" />
+        </StackPanel>
+      </Border>
+
+      <Border Grid.Column="1" Classes="kpi-card">
+        <StackPanel Spacing="4">
+          <TextBlock Text="WARNINGS" Classes="kpi-label" />
+          <TextBlock Text="{Binding WarningCount}" Classes="kpi-value" Foreground="{Binding WarningCountBrush}" />
+        </StackPanel>
+      </Border>
+
+      <Border Grid.Column="2" Classes="kpi-card">
+        <StackPanel Spacing="4">
+          <TextBlock Text="INFO" Classes="kpi-label" />
+          <TextBlock Text="{Binding InfoCount}" Classes="kpi-value" Foreground="#5CB2F5" />
+        </StackPanel>
+      </Border>
+
+      <Border Grid.Column="3" Classes="kpi-card">
+        <StackPanel Spacing="4">
+          <TextBlock Text="CHECKS PASSED" Classes="kpi-label" />
+          <TextBlock Text="{Binding PassedChecksDisplay}" Classes="kpi-value" Foreground="{Binding PassedChecksBrush}" />
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Check Summary Pills (click to filter by check category) -->
+    <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Checks}" Margin="0,0,0,12">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <WrapPanel Orientation="Horizontal" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:AuditCheckPillViewModel">
+          <Button Classes="pill compact"
+                  Classes.active="{Binding IsSelected}"
+                  Margin="0,0,6,6"
+                  Command="{Binding $parent[UserControl].((vm:AuditViewModel)DataContext).ToggleCategoryFilterCommand}"
+                  CommandParameter="{Binding}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Ellipse Width="7" Height="7" Fill="{Binding DotBrush}" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding CountText}" Classes="mono muted" FontSize="11" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <!-- Filter Toolbar -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10" Margin="0,0,0,12">
+      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
+        <Button Content="All" Classes="pill compact" Classes.active="{Binding IsFilterAll}" Command="{Binding SetSeverityFilterCommand}" CommandParameter="All" />
+        <Button Content="Errors" Classes="pill compact" Classes.active="{Binding IsFilterError}" Command="{Binding SetSeverityFilterCommand}" CommandParameter="Error" />
+        <Button Content="Warnings" Classes="pill compact" Classes.active="{Binding IsFilterWarning}" Command="{Binding SetSeverityFilterCommand}" CommandParameter="Warning" />
+        <Button Content="Info" Classes="pill compact" Classes.active="{Binding IsFilterInfo}" Command="{Binding SetSeverityFilterCommand}" CommandParameter="Info" />
+      </StackPanel>
+
+      <TextBox Grid.Column="1" Text="{Binding SearchText}" PlaceholderText="Filter issues by description, ticker, date..." />
+
+      <TextBlock Grid.Column="2" Text="{Binding ResultSummary}" Classes="muted" FontSize="12" VerticalAlignment="Center" />
+      <Button Grid.Column="3" Content="Clear" Classes="subtle compact" Command="{Binding ClearFiltersCommand}" VerticalAlignment="Center" />
+    </Grid>
+
+    <!-- All Clear State -->
+    <Border Classes="card" Padding="36" IsVisible="{Binding IsAllClear}">
+      <StackPanel Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <TextBlock Text="All audit checks passed!" FontSize="18" FontWeight="SemiBold" Foreground="#52C478" HorizontalAlignment="Center" />
+        <TextBlock Text="No orphaned references, duplicates, uncategorized transactions, shadowed rules, or price gaps were found." Classes="muted" HorizontalAlignment="Center" />
+      </StackPanel>
+    </Border>
+
+    <!-- Issues Table -->
+    <Border Classes="card" Padding="0" ClipToBounds="True" IsVisible="{Binding !IsAllClear}">
+      <DataGrid ItemsSource="{Binding Rows}"
+                IsReadOnly="True"
+                AutoGenerateColumns="False"
+                CanUserSortColumns="True"
+                CanUserResizeColumns="True"
+                controls:DataGridSortHelper.DefaultSortMember="SeverityRank"
+                controls:DataGridSortHelper.DefaultSortDirection="Ascending"
+                BorderThickness="0">
+        <DataGrid.Columns>
+          <DataGridTemplateColumn Header="Severity" SortMemberPath="SeverityRank" Width="105">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:AuditIssueRowViewModel">
+                <Border Classes="badge" Background="{Binding SeverityBg}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding SeverityLabel}" Foreground="{Binding SeverityFg}" FontSize="11" FontWeight="SemiBold" />
+                </Border>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTextColumn Header="Check" Binding="{Binding CategoryLabel}" SortMemberPath="CategoryLabel" Width="130" />
+          <DataGridTemplateColumn Header="Date" SortMemberPath="DateDisplay" Width="115">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:AuditIssueRowViewModel">
+                <TextBlock Text="{Binding DateDisplay}" Classes="mono muted" VerticalAlignment="Center" />
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTemplateColumn Header="Issue" SortMemberPath="Title" Width="*">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:AuditIssueRowViewModel">
+                <StackPanel Spacing="2" VerticalAlignment="Center" Margin="0,4">
+                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding Detail}" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTemplateColumn SortMemberPath="AmountSortKey" Width="120">
+            <DataGridTemplateColumn.Header>
+              <TextBlock Text="Amount" HorizontalAlignment="Right" />
+            </DataGridTemplateColumn.Header>
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:AuditIssueRowViewModel">
+                <TextBlock Text="{Binding AmountDisplay}"
+                           Foreground="{Binding AmountBrush}"
+                           Classes="mono"
+                           HorizontalAlignment="Right"
+                           VerticalAlignment="Center" />
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTemplateColumn Header="Action" Width="155" CanUserSort="False">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:AuditIssueRowViewModel">
+                <Panel VerticalAlignment="Center" IsVisible="{Binding HasAction}">
+                  <Button Content="{Binding ActionLabel}"
+                          Classes="danger-subtle compact"
+                          IsVisible="{Binding IsDangerAction}"
+                          Command="{Binding $parent[UserControl].((vm:AuditViewModel)DataContext).ExecuteIssueActionCommand}"
+                          CommandParameter="{Binding}" />
+                  <Button Content="{Binding ActionLabel}"
+                          Classes="subtle compact"
+                          IsVisible="{Binding !IsDangerAction}"
+                          Command="{Binding $parent[UserControl].((vm:AuditViewModel)DataContext).ExecuteIssueActionCommand}"
+                          CommandParameter="{Binding}" />
+                </Panel>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+        </DataGrid.Columns>
+      </DataGrid>
+    </Border>
+  </DockPanel>
+</UserControl>

@@ -1,9 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Tally.App.Services;
+using Tally.Core.Domain;
 using Tally.Core.Stores;
 
 namespace Tally.App.ViewModels;
@@ -51,8 +53,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private readonly INavigationService _navigation;
     private readonly SettingsStore _settings;
     private readonly FinanceStore _finance;
+    private readonly SecuritiesStore _securities;
     private readonly Func<NavRoute, ViewModelBase> _viewFactory;
     private readonly NavItemViewModel _triageNavItem;
+    private readonly NavItemViewModel _auditNavItem;
 
     [ObservableProperty] private ViewModelBase _currentView;
     [ObservableProperty] private bool _isPrivacyMode;
@@ -72,14 +76,17 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         INavigationService navigation,
         SettingsStore settings,
         FinanceStore finance,
+        SecuritiesStore securities,
         Func<NavRoute, ViewModelBase> viewFactory)
     {
         _navigation = navigation;
         _settings = settings;
         _finance = finance;
+        _securities = securities;
         _viewFactory = viewFactory;
 
         _triageNavItem = new NavItemViewModel(NavRoute.Triage, "Triage", "IconTriage");
+        _auditNavItem = new NavItemViewModel(NavRoute.Audit, "Audit", "IconAudit");
 
         NavGroups =
         [
@@ -92,7 +99,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             [
                 new NavItemViewModel(NavRoute.Transactions, "Transactions", "IconTransactions"),
                 _triageNavItem,
-                new NavItemViewModel(NavRoute.Import, "Import", "IconImport")
+                new NavItemViewModel(NavRoute.Import, "Import", "IconImport"),
+                _auditNavItem
             ]),
             new NavGroupViewModel("PORTFOLIO",
             [
@@ -119,11 +127,14 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _navigation.Navigated += OnNavigated;
         _settings.Changed += SyncFromSettings;
         _finance.TriageChanged += SyncTriageBadge;
+        _finance.Changed += SyncAuditBadge;
+        _securities.Changed += SyncAuditBadge;
 
         _currentView = _viewFactory(NavRoute.Dashboard);
         UpdateActiveNav(NavRoute.Dashboard);
         SyncFromSettings();
         SyncTriageBadge();
+        SyncAuditBadge();
     }
 
     [RelayCommand]
@@ -190,6 +201,25 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     public void SyncTriageBadge()
     {
         _triageNavItem.BadgeCount = _finance.TriageTransactions.Count;
+    }
+
+    public void SyncAuditBadge()
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            var report = DataAuditEngine.Run(
+                _finance.Transactions,
+                _finance.TriageTransactions,
+                _finance.Categories,
+                _finance.Accounts,
+                _finance.Rules,
+                _securities.Securities,
+                _securities.SecurityTransactions,
+                _securities.SecurityPriceCache,
+                _securities.SecurityPerformancePrices);
+
+            _auditNavItem.BadgeCount = report.ErrorCount + report.WarningCount;
+        });
     }
 
     public static string FormatLastSynced(string? isoUtc)

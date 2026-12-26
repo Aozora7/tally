@@ -266,6 +266,7 @@ public partial class App : Application
         services.AddSingleton<TransactionsViewModel>();
         services.AddSingleton<TriageViewModel>();
         services.AddSingleton<ImportWizardViewModel>();
+        services.AddSingleton<AuditViewModel>();
         services.AddSingleton<PortfolioViewModel>();
         services.AddSingleton<SecurityPerformanceViewModel>();
         services.AddSingleton<SecuritiesViewModel>();
@@ -284,6 +285,7 @@ public partial class App : Application
             NavRoute.Transactions => sp.GetRequiredService<TransactionsViewModel>(),
             NavRoute.Triage => sp.GetRequiredService<TriageViewModel>(),
             NavRoute.Import => sp.GetRequiredService<ImportWizardViewModel>(),
+            NavRoute.Audit => sp.GetRequiredService<AuditViewModel>(),
             NavRoute.Portfolio => sp.GetRequiredService<PortfolioViewModel>(),
             NavRoute.Performance => sp.GetRequiredService<SecurityPerformanceViewModel>(),
             NavRoute.Securities => sp.GetRequiredService<SecuritiesViewModel>(),
