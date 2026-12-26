@@ -518,5 +518,79 @@ public sealed class NewFeaturesTests : IDisposable
         Assert.Equal(1_555_000L, securities.GetPriceCacheEntry(sec.Id, currentYm)?.Price);
     }
 
+    [Fact]
+    public void SecurityPerformance_1M_UsesHourlyIntradayWhenAvailable_AndFallsBackToDailyWhenSparse()
+    {
+        var today = new DateOnly(2026, 6, 30);
+        var daily = new List<SecurityPerformancePrice>();
+        for (int d = 0; d <= 40; d++)
+        {
+            var dt = new DateOnly(2026, 5, 21).AddDays(d);
+            daily.Add(new SecurityPerformancePrice { SecurityId = "s1", Date = dt.ToString("yyyy-MM-dd"), Price = 100_0000 + d * 2500 });
+        }
+
+        // Only 5 days of intraday -> should NOT truncate 1M, must fall back to daily
+        var fiveDayIntraday = new List<SecurityPerformanceIntradayPrice>();
+        for (int d = 25; d <= 29; d++)
+        {
+            for (int h = 9; h <= 16; h++)
+            {
+                var ts = new DateTimeOffset(2026, 6, d, h, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
+                fiveDayIntraday.Add(new SecurityPerformanceIntradayPrice { SecurityId = "s1", Timestamp = ts, Price = 110_0000 });
+            }
+        }
+
+        var fallback1M = SecurityPerformance.ComputeSeriesForPeriod("1M", daily, fiveDayIntraday, null, today);
+        Assert.DoesNotContain(fallback1M, p => p.Label.Contains('T')); // Fell back to daily dates
+
+        // Full 1M of hourly intraday (plus 5m bars in last 2 days) -> should use uniform hourly resolution!
+        var fullHourly = new List<SecurityPerformanceIntradayPrice>();
+        for (int d = 1; d <= 30; d++)
+        {
+            for (int h = 9; h <= 15; h++)
+            {
+                var ts = new DateTimeOffset(2026, 6, d, h, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
+                fullHourly.Add(new SecurityPerformanceIntradayPrice { SecurityId = "s1", Timestamp = ts, Price = 102_0000 + d * 2000 + h * 100 });
+                if (d >= 29)
+                {
+                    // Extra 5m bars in same hour should be downsampled to 1 bar/hour
+                    fullHourly.Add(new SecurityPerformanceIntradayPrice { SecurityId = "s1", Timestamp = ts + 300, Price = 102_0000 + d * 2000 + h * 100 + 50 });
+                }
+            }
+        }
+
+        var hourly1M = SecurityPerformance.ComputeSeriesForPeriod("1M", daily, fullHourly, null, today);
+        Assert.True(hourly1M.Count == 30 * 7 + 1); // 210 uniform hourly bars + 1 baseline
+        Assert.All(hourly1M, p => Assert.Contains('T', p.Label));
+    }
+
+    [Fact]
+    public void MergeIntradayHistory_DownsamplesAged5mBarsToHourly_AndKeepsFresh5mTail()
+    {
+        var today = new DateOnly(2026, 6, 30);
+        // 10 days ago: three 5m bars in the same UTC hour -> should collapse to 1 hourly bar (latest timestamp)
+        var oldBase = new DateTimeOffset(2026, 6, 20, 14, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
+        var cached = new List<SecurityPerformanceIntradayPrice>
+        {
+            new() { SecurityId = "s1", Timestamp = oldBase, Price = 100_0000 },
+            new() { SecurityId = "s1", Timestamp = oldBase + 300, Price = 101_0000 },
+            new() { SecurityId = "s1", Timestamp = oldBase + 600, Price = 102_0000 },
+        };
+
+        var freshBase = new DateTimeOffset(2026, 6, 29, 14, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
+        var freshFiveMin = new List<(long Timestamp, long Price)>
+        {
+            (freshBase, 105_0000),
+            (freshBase + 300, 106_0000),
+            (freshBase + 600, 107_0000),
+        };
+
+        var merged = PriceRefreshService.MergeIntradayHistory(cached, [], freshFiveMin, today);
+        Assert.Equal(4, merged.Count); // 1 downsampled old hourly bar + 3 fresh 5m bars
+        Assert.Equal((oldBase + 600, 102_0000L), merged[0]);
+        Assert.Equal((freshBase, 105_0000L), merged[1]);
+        Assert.Equal((freshBase + 600, 107_0000L), merged[3]);
+    }
+
     #endregion
 }

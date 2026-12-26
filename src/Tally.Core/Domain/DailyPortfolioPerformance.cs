@@ -419,4 +419,160 @@ public static class DailyPortfolioPerformance
 
         return result;
     }
+
+    public static List<PerformancePoint> ComputeHourlyTwrSeriesForPeriod(
+        string period,
+        IEnumerable<Security> securities,
+        IEnumerable<SecurityTransaction> securityTransactions,
+        IEnumerable<SecurityPerformancePrice> dailyPrices,
+        IEnumerable<SecurityPerformanceIntradayPrice> intradayPrices,
+        DateOnly? today = null)
+    {
+        if (period is not ("1M" or "3M")) return [];
+
+        var now = today ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var todayIso = now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var boundaryDate = SecurityPerformance.GetBoundaryDate(period, now);
+
+        var sortedTxns = securityTransactions
+            .OrderBy(t => t.Date, StringComparer.Ordinal)
+            .ThenBy(t => t.Type == SecurityTransactionType.Buy ? 0 : 1)
+            .ToList();
+
+        if (sortedTxns.Count == 0 || string.CompareOrdinal(sortedTxns[0].Date, boundaryDate) > 0)
+            return [];
+
+        var secIds = securities.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+
+        // Downsample intraday prices per security to 1 bar per UTC hour inside (boundaryDate, todayIso]
+        var hourlyBySec = new Dictionary<string, Dictionary<long, long>>(StringComparer.Ordinal);
+        var allHourTimestamps = new SortedSet<long>();
+
+        foreach (var p in intradayPrices)
+        {
+            if (p.Price <= 0 || !secIds.Contains(p.SecurityId)) continue;
+            var utcDate = DateTimeOffset.FromUnixTimeSeconds(p.Timestamp).UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            if (string.CompareOrdinal(utcDate, boundaryDate) <= 0 || string.CompareOrdinal(utcDate, todayIso) > 0)
+                continue;
+
+            // Snap to start of UTC hour so multi-exchange bars align cleanly
+            long snappedHourTs = (p.Timestamp / 3600L) * 3600L;
+            if (!hourlyBySec.TryGetValue(p.SecurityId, out var map))
+            {
+                map = new Dictionary<long, long>();
+                hourlyBySec[p.SecurityId] = map;
+            }
+            map[snappedHourTs] = p.Price;
+            allHourTimestamps.Add(snappedHourTs);
+        }
+
+        if (allHourTimestamps.Count < 10) return [];
+
+        var firstDateStr = DateTimeOffset.FromUnixTimeSeconds(allHourTimestamps.Min).UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        if (DateOnly.TryParse(boundaryDate, out var boundD) && DateOnly.TryParse(firstDateStr, out var firstD))
+        {
+            int maxLeadGap = period == "1M" ? 10 : 20;
+            if (firstD.DayNumber - boundD.DayNumber > maxLeadGap)
+                return [];
+        }
+
+        // Seed units and latest prices as of boundaryDate
+        var unitsBySec = new Dictionary<string, long>(StringComparer.Ordinal);
+        var lastPriceBySec = new Dictionary<string, long>(StringComparer.Ordinal);
+
+        foreach (var p in dailyPrices
+            .Where(p => p.Price > 0 && string.CompareOrdinal(p.Date, boundaryDate) <= 0)
+            .OrderBy(p => p.Date, StringComparer.Ordinal))
+        {
+            lastPriceBySec[p.SecurityId] = p.Price;
+        }
+
+        int txnIdx = 0;
+        while (txnIdx < sortedTxns.Count && string.CompareOrdinal(sortedTxns[txnIdx].Date, boundaryDate) <= 0)
+        {
+            var t = sortedTxns[txnIdx++];
+            long delta = t.Type == SecurityTransactionType.Buy ? t.Units : -t.Units;
+            unitsBySec[t.SecurityId] = unitsBySec.TryGetValue(t.SecurityId, out var prev) ? prev + delta : delta;
+            if (!lastPriceBySec.ContainsKey(t.SecurityId))
+                lastPriceBySec[t.SecurityId] = t.PricePerUnit;
+        }
+
+        long ComputeValue()
+        {
+            long sum = 0;
+            foreach (var (secId, u) in unitsBySec)
+            {
+                if (u <= 0 || !secIds.Contains(secId)) continue;
+                if (lastPriceBySec.TryGetValue(secId, out var p))
+                    sum += SecuritiesMath.HoldingValueCents(u, p);
+            }
+            return sum;
+        }
+
+        long prevVal = ComputeValue();
+        if (prevVal <= 0) return [];
+
+        double cumulative = 1.0;
+        var points = new List<PerformancePoint>(allHourTimestamps.Count + 1)
+        {
+            new PerformancePoint(DateTimeOffset.FromUnixTimeSeconds(allHourTimestamps.Min - 1).UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture), 0.0)
+        };
+
+        foreach (var ts in allHourTimestamps)
+        {
+            var utcDate = DateTimeOffset.FromUnixTimeSeconds(ts).UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+            // Apply any trades dated <= utcDate on the first hourly bar of that date
+            long stepCf = 0;
+            while (txnIdx < sortedTxns.Count && string.CompareOrdinal(sortedTxns[txnIdx].Date, utcDate) <= 0)
+            {
+                var t = sortedTxns[txnIdx++];
+                long delta = t.Type == SecurityTransactionType.Buy ? t.Units : -t.Units;
+                unitsBySec[t.SecurityId] = unitsBySec.TryGetValue(t.SecurityId, out var prev) ? prev + delta : delta;
+                if (!lastPriceBySec.ContainsKey(t.SecurityId))
+                    lastPriceBySec[t.SecurityId] = t.PricePerUnit;
+
+                stepCf += t.Type == SecurityTransactionType.Buy
+                    ? SecuritiesMath.TxnCostCents(t)
+                    : -SecuritiesMath.TxnProceedsCents(t);
+            }
+
+            foreach (var (secId, map) in hourlyBySec)
+            {
+                if (map.TryGetValue(ts, out var hp))
+                {
+                    lastPriceBySec[secId] = hp;
+                }
+            }
+
+            long currVal = ComputeValue();
+            if (currVal == 0)
+            {
+                if (prevVal > 0)
+                {
+                    double exitR = (0.0 - prevVal - stepCf) / prevVal;
+                    if (exitR > -0.95 && exitR < 5.0) cumulative *= (1.0 + exitR);
+                    prevVal = 0;
+                }
+                points.Add(new PerformancePoint(
+                    DateTimeOffset.FromUnixTimeSeconds(ts).UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
+                    cumulative - 1.0));
+                continue;
+            }
+
+            double denom = stepCf >= 0 ? prevVal + stepCf : prevVal;
+            if (denom > 0)
+            {
+                double r = (currVal - prevVal - stepCf) / denom;
+                if (r > -0.95 && r < 5.0) cumulative *= (1.0 + r);
+            }
+
+            prevVal = currVal;
+            points.Add(new PerformancePoint(
+                DateTimeOffset.FromUnixTimeSeconds(ts).UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
+                cumulative - 1.0));
+        }
+
+        return points;
+    }
 }

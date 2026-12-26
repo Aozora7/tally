@@ -323,13 +323,33 @@ internal static class Program
             }
 
             var perfPrices = new List<SecurityPerformancePrice>();
-            var start = new DateOnly(2025, 6, 1);
-            for (int d = 0; d < 390; d += 3)
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var start = today.AddDays(-400);
+            int totalDays = today.DayNumber - start.DayNumber;
+            for (int d = 0; d <= totalDays; d++)
             {
-                var date = start.AddDays(d).ToString("yyyy-MM-dd");
+                var dt = start.AddDays(d);
+                if (dt.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday) continue;
+                var date = dt.ToString("yyyy-MM-dd");
                 perfPrices.Add(new() { SecurityId = sec1.Id, Date = date, Price = (long)((118.0 + d * 0.055 + Math.Sin(d * 0.09) * 3.0) * 10000) });
                 perfPrices.Add(new() { SecurityId = sec2.Id, Date = date, Price = (long)((48.8 + d * 0.008 + Math.Cos(d * 0.07) * 0.6) * 10000) });
                 perfPrices.Add(new() { SecurityId = sec3.Id, Date = date, Price = (long)((405.0 + d * 0.14 + Math.Sin(d * 0.11) * 12.0) * 10000) });
+            }
+
+            var intradayPrices = new List<SecurityPerformanceIntradayPrice>();
+            var intraStart = today.AddMonths(-3).AddDays(-2);
+            for (var dt = intraStart; dt <= today; dt = dt.AddDays(1))
+            {
+                if (dt.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday) continue;
+                int d = dt.DayNumber - start.DayNumber;
+                for (int h = 9; h <= 16; h++)
+                {
+                    var ts = new DateTimeOffset(dt.Year, dt.Month, dt.Day, h, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
+                    double frac = d + (h - 9) / 8.0;
+                    intradayPrices.Add(new() { SecurityId = sec1.Id, Timestamp = ts, Price = (long)((118.0 + frac * 0.055 + Math.Sin(frac * 0.09) * 3.0 + Math.Sin(frac * 1.4) * 0.45) * 10000) });
+                    intradayPrices.Add(new() { SecurityId = sec2.Id, Timestamp = ts, Price = (long)((48.8 + frac * 0.008 + Math.Cos(frac * 0.07) * 0.6 + Math.Cos(frac * 1.1) * 0.12) * 10000) });
+                    intradayPrices.Add(new() { SecurityId = sec3.Id, Timestamp = ts, Price = (long)((405.0 + frac * 0.14 + Math.Sin(frac * 0.11) * 12.0 + Math.Sin(frac * 1.7) * 2.1) * 10000) });
+                }
             }
 
             var state = new ExportedState
@@ -345,6 +365,7 @@ internal static class Program
                 SecurityTransactions = trades,
                 SecurityPriceCache = priceCache,
                 SecurityPerformancePrices = perfPrices,
+                SecurityPerformanceIntradayPrices = intradayPrices,
                 Settings =
                 [
                     new() { Key = "currency", Value = "$" },
@@ -466,6 +487,17 @@ internal static class Program
                     await WaitRenderAsync(250);
                     SaveShot(win, "Portfolio_Tables.png");
                 }
+            }
+
+            if (ShouldCapture("Performance_1M"))
+            {
+                nav.NavigateTo(NavRoute.Performance);
+                await WaitRenderAsync(350);
+                var perfVm = sp.GetRequiredService<SecurityPerformanceViewModel>();
+                perfVm.SelectPeriodCommand.Execute("1M");
+                await WaitRenderAsync(700);
+                SaveShot(win, "Performance_1M.png");
+                perfVm.SelectPeriodCommand.Execute("1Y");
             }
 
             if (ShouldCapture("Performance_Tables"))

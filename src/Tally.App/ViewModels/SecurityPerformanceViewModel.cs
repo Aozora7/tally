@@ -328,7 +328,7 @@ public sealed partial class SecurityPerformanceViewModel : ViewModelBase
 
         bool includePortfolio = ShowPortfolioOverlay && dailyPortfolio.HasDailyData;
 
-        var perSeries = new List<(string Key, string Label, string Hex, IBrush Brush, bool IsPortfolio, IReadOnlyList<PerformancePoint> RawPoints, Dictionary<string, double> PointMap)>();
+        var perSeries = new List<(string Key, string Label, string Hex, IBrush Brush, bool IsPortfolio, IReadOnlyList<PerformancePoint> DailyPoints, Dictionary<string, double> PointMap)>();
         var timelineSet = new SortedSet<string>(StringComparer.Ordinal);
         var legendList = new List<ChartLegendItem>();
 
@@ -340,14 +340,29 @@ public sealed partial class SecurityPerformanceViewModel : ViewModelBase
             legendList.Add(new ChartLegendItem(portBrush, "Portfolio"));
             TableHeaders.Add(new PerfHeaderColumnViewModel(PortfolioSeriesKey, "Portfolio", portBrush));
 
-            var portPts = dailyPortfolio.ComputeTwrSeriesForPeriod(SelectedPeriod);
-            var map = new Dictionary<string, double>(portPts.Count, StringComparer.Ordinal);
-            foreach (var pt in portPts)
+            var dailyPortPts = dailyPortfolio.ComputeTwrSeriesForPeriod(SelectedPeriod);
+            List<PerformancePoint> chartPortPts = dailyPortPts;
+            if (SelectedPeriod is "1M" or "3M")
+            {
+                var hourlyPortPts = DailyPortfolioPerformance.ComputeHourlyTwrSeriesForPeriod(
+                    SelectedPeriod,
+                    _store.Securities,
+                    _store.SecurityTransactions,
+                    _store.SecurityPerformancePrices,
+                    _store.SecurityPerformanceIntradayPrices);
+                if (hourlyPortPts.Count >= 10)
+                {
+                    chartPortPts = hourlyPortPts;
+                }
+            }
+
+            var map = new Dictionary<string, double>(chartPortPts.Count, StringComparer.Ordinal);
+            foreach (var pt in chartPortPts)
             {
                 map[pt.Label] = pt.ReturnFraction * 100.0;
                 timelineSet.Add(pt.Label);
             }
-            perSeries.Add((PortfolioSeriesKey, "Portfolio", PortfolioColorHex, portBrush, true, portPts, map));
+            perSeries.Add((PortfolioSeriesKey, "Portfolio", PortfolioColorHex, portBrush, true, dailyPortPts, map));
         }
 
         for (int i = 0; i < displayed.Count; i++)
@@ -362,19 +377,30 @@ public sealed partial class SecurityPerformanceViewModel : ViewModelBase
             intradayBySec.TryGetValue(sec.Id, out var intraday);
             var meta = _store.GetPerformanceMetadata(sec.Id);
 
-            var pts = SecurityPerformance.ComputeSeriesForPeriod(
+            var chartPts = SecurityPerformance.ComputeSeriesForPeriod(
                 SelectedPeriod,
                 daily ?? [],
                 intraday ?? [],
-                meta?.InceptionDate);
+                meta?.InceptionDate,
+                useHourlyForShortPeriods: true);
 
-            var map = new Dictionary<string, double>(pts.Count, StringComparer.Ordinal);
-            foreach (var pt in pts)
+            // Always compute daily-frequency series for Risk & Correlation (sqrt(252) volatility requires daily observations)
+            var dailyPts = SelectedPeriod is "1M" or "3M"
+                ? SecurityPerformance.ComputeSeriesForPeriod(
+                    SelectedPeriod,
+                    daily ?? [],
+                    intraday ?? [],
+                    meta?.InceptionDate,
+                    useHourlyForShortPeriods: false)
+                : chartPts;
+
+            var map = new Dictionary<string, double>(chartPts.Count, StringComparer.Ordinal);
+            foreach (var pt in chartPts)
             {
                 map[pt.Label] = pt.ReturnFraction * 100.0;
                 timelineSet.Add(pt.Label);
             }
-            perSeries.Add((sec.Id, sec.Ticker, hex, brush, false, pts, map));
+            perSeries.Add((sec.Id, sec.Ticker, hex, brush, false, dailyPts, map));
         }
 
         LegendItems = legendList.ToArray();
@@ -512,7 +538,7 @@ public sealed partial class SecurityPerformanceViewModel : ViewModelBase
     }
 
     private void BuildRiskAndCorrelation(
-        List<(string Key, string Label, string Hex, IBrush Brush, bool IsPortfolio, IReadOnlyList<PerformancePoint> RawPoints, Dictionary<string, double> PointMap)> perSeries)
+        List<(string Key, string Label, string Hex, IBrush Brush, bool IsPortfolio, IReadOnlyList<PerformancePoint> DailyPoints, Dictionary<string, double> PointMap)> perSeries)
     {
         RiskRows.Clear();
         CorrelationHeaders.Clear();
@@ -529,12 +555,12 @@ public sealed partial class SecurityPerformanceViewModel : ViewModelBase
         }
 
         var corrInputs = new List<(string Label, IReadOnlyList<PerformancePoint> Series)>();
-        foreach (var (key, label, _, brush, _, rawPts, _) in perSeries)
+        foreach (var (key, label, _, brush, _, dailyPts, _) in perSeries)
         {
-            if (rawPts.Count < 6) continue;
-            var metrics = SecurityRiskAnalytics.ComputeFromNormalizedSeries(key, label, rawPts);
+            if (dailyPts.Count < 6) continue;
+            var metrics = SecurityRiskAnalytics.ComputeFromNormalizedSeries(key, label, dailyPts);
             RiskRows.Add(new RiskMetricRowViewModel(metrics, brush));
-            corrInputs.Add((label, rawPts));
+            corrInputs.Add((label, dailyPts));
         }
 
         HasRiskMetrics = RiskRows.Count > 0;
@@ -566,7 +592,7 @@ public sealed partial class SecurityPerformanceViewModel : ViewModelBase
 
     private static string FormatTooltipDate(string rawLabel, string period)
     {
-        if (period is "1D" or "5D" &&
+        if ((period is "1D" or "5D" || rawLabel.Contains('T')) &&
             DateTimeOffset.TryParse(rawLabel, out var dto))
         {
             return dto.UtcDateTime.ToString("yyyy-MM-dd HH:mm") + " UTC";

@@ -130,6 +130,27 @@ public sealed class YahooFinanceClient
         return list;
     }
 
+    public async Task<List<(long Timestamp, long Price)>> FetchHourlyIntradayPricesAsync(
+        string ticker,
+        string range = "3mo",
+        CancellationToken ct = default)
+    {
+        var url = $"{BaseUrl}{Uri.EscapeDataString(ticker)}?interval=1h&range={Uri.EscapeDataString(range)}&includePrePost=false";
+        using var doc = await GetChartDocumentAsync(url, ct);
+        if (!TryGetFirstResult(doc, out var result)) return [];
+
+        var bars = ExtractBars(result);
+        var list = new List<(long Timestamp, long Price)>(bars.Count);
+        foreach (var b in bars)
+        {
+            if (b.Close > 0)
+            {
+                list.Add((b.Timestamp, ScalePrice(b.Close)));
+            }
+        }
+        return list;
+    }
+
     public async Task<List<(string YearMonth, long Price)>> FetchMonthlyPricesAsync(
         string ticker,
         DateOnly startDate,
@@ -577,6 +598,13 @@ public sealed class PriceRefreshService
                 g => g.OrderBy(x => x.Date, StringComparer.Ordinal).ToList(),
                 StringComparer.Ordinal);
 
+        var existingIntradayBySec = _store.SecurityPerformanceIntradayPrices
+            .GroupBy(p => p.SecurityId, StringComparer.Ordinal)
+            .ToDictionary(
+                g => g.Key,
+                g => g.OrderBy(x => x.Timestamp).ToList(),
+                StringComparer.Ordinal);
+
         var tradesBySec = _store.SecurityTransactions
             .GroupBy(t => t.SecurityId, StringComparer.Ordinal)
             .ToDictionary(
@@ -652,9 +680,14 @@ public sealed class PriceRefreshService
 
                 // Fetch sequentially so YahooFinanceClient's polite pacer spaces requests cleanly
                 var dailyRes = await _yahoo.FetchDailyPricesAsync(sec.Ticker, fetchStart, requiredEnd, ct).ConfigureAwait(false);
-                var intradayRes = fetchIntraday
-                    ? await _yahoo.FetchIntradayPricesAsync(sec.Ticker, ct).ConfigureAwait(false)
-                    : [];
+                List<(long Timestamp, long Price)> intradayRes = [];
+                if (fetchIntraday)
+                {
+                    var fiveMinBars = await _yahoo.FetchIntradayPricesAsync(sec.Ticker, ct).ConfigureAwait(false);
+                    existingIntradayBySec.TryGetValue(sec.Id, out var cachedIntraday);
+                    var hourlyBars = await FetchMissingHourlyHistoryAsync(sec.Ticker, cachedIntraday, fiveMinBars, today, ct).ConfigureAwait(false);
+                    intradayRes = MergeIntradayHistory(cachedIntraday, hourlyBars, fiveMinBars, today);
+                }
 
                 string? inceptionDate = dailyRes.InceptionDate ?? existingMeta?.InceptionDate;
                 bool usedFullRange = false;
@@ -717,6 +750,109 @@ public sealed class PriceRefreshService
         }
 
         return (updates.Count, errors);
+    }
+
+    private async Task<List<(long Timestamp, long Price)>> FetchMissingHourlyHistoryAsync(
+        string ticker,
+        List<SecurityPerformanceIntradayPrice>? cachedIntraday,
+        List<(long Timestamp, long Price)> newFiveMinBars,
+        DateOnly today,
+        CancellationToken ct)
+    {
+        var desiredStartSec = new DateTimeOffset(today.AddMonths(-3).AddDays(-5).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).ToUnixTimeSeconds();
+        long fiveMinStartSec = newFiveMinBars.Count > 0
+            ? newFiveMinBars.Min(b => b.Timestamp)
+            : new DateTimeOffset(today.AddDays(-5).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).ToUnixTimeSeconds();
+
+        if (cachedIntraday is { Count: > 0 })
+        {
+            long minCached = cachedIntraday[0].Timestamp;
+            long maxCached = cachedIntraday[^1].Timestamp;
+            bool coversBackTo3M = minCached <= desiredStartSec + (14 * 86400L);
+            bool bridgesToFiveMin = maxCached >= fiveMinStartSec - (4 * 86400L);
+
+            if (coversBackTo3M && bridgesToFiveMin)
+            {
+                // Existing cache already spans 3M and connects seamlessly to the fresh 5m window -> 0 extra HTTP requests!
+                return [];
+            }
+
+            if (coversBackTo3M)
+            {
+                long gapDays = (fiveMinStartSec - maxCached) / 86400L;
+                string range = gapDays <= 25 ? "1mo" : "3mo";
+                try
+                {
+                    return await _yahoo.FetchHourlyIntradayPricesAsync(ticker, range, ct).ConfigureAwait(false);
+                }
+                catch
+                {
+                    // Non-fatal: 5m + daily still succeed
+                    return [];
+                }
+            }
+        }
+
+        try
+        {
+            return await _yahoo.FetchHourlyIntradayPricesAsync(ticker, "3mo", ct).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Non-fatal: 5m + daily still succeed
+            return [];
+        }
+    }
+
+    public static List<(long Timestamp, long Price)> MergeIntradayHistory(
+        IReadOnlyList<SecurityPerformanceIntradayPrice>? cachedIntraday,
+        IReadOnlyList<(long Timestamp, long Price)> fetchedHourly,
+        IReadOnlyList<(long Timestamp, long Price)> fetchedFiveMin,
+        DateOnly today)
+    {
+        long retainCutoffSec = new DateTimeOffset(today.AddMonths(-3).AddDays(-10).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).ToUnixTimeSeconds();
+        long fiveMinStartSec = fetchedFiveMin.Count > 0
+            ? fetchedFiveMin.Min(b => b.Timestamp)
+            : long.MaxValue;
+
+        // Collect all bars older than the fresh 5m window and downsample them to 1 bar per UTC hour
+        // so aged 5m bars never bloat SQLite or JSON backups.
+        var hourlyBuckets = new Dictionary<long, (long Timestamp, long Price)>();
+
+        void AddOlderBar(long ts, long price)
+        {
+            if (price <= 0 || ts < retainCutoffSec || ts >= fiveMinStartSec) return;
+            long hourBucket = ts / 3600L;
+            if (!hourlyBuckets.TryGetValue(hourBucket, out var existing) || ts >= existing.Timestamp)
+            {
+                hourlyBuckets[hourBucket] = (ts, price);
+            }
+        }
+
+        if (cachedIntraday is not null)
+        {
+            foreach (var p in cachedIntraday)
+                AddOlderBar(p.Timestamp, p.Price);
+        }
+
+        foreach (var (ts, price) in fetchedHourly)
+            AddOlderBar(ts, price);
+
+        var merged = new SortedDictionary<long, long>();
+        foreach (var (_, (ts, price)) in hourlyBuckets)
+        {
+            merged[ts] = price;
+        }
+
+        foreach (var (ts, price) in fetchedFiveMin)
+        {
+            if (price > 0)
+            {
+                merged[ts] = price;
+            }
+        }
+
+        return merged.Select(kv => (kv.Key, kv.Value)).ToList();
     }
 
     private static List<SecurityPriceCacheEntry> DeriveMonthlyCacheEntries(

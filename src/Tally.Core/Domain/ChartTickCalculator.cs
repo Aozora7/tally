@@ -172,6 +172,7 @@ public static class ChartTickCalculator
             {
                 "1D" => utc.ToString("HH:mm", CultureInfo.InvariantCulture),
                 "5D" => utc.ToString("MM-dd HH:00", CultureInfo.InvariantCulture),
+                "1M" or "3M" => utc.ToString("MMM dd", CultureInfo.InvariantCulture),
                 "3Y" or "5Y" => utc.ToString("yyyy-MM", CultureInfo.InvariantCulture),
                 _ => utc.ToString("MM/yy", CultureInfo.InvariantCulture)
             };

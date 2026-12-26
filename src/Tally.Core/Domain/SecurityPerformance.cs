@@ -119,7 +119,8 @@ public static class SecurityPerformance
         IEnumerable<SecurityPerformancePrice> dailyPrices,
         IEnumerable<SecurityPerformanceIntradayPrice> intradayPrices,
         string? inceptionDate = null,
-        DateOnly? today = null)
+        DateOnly? today = null,
+        bool useHourlyForShortPeriods = true)
     {
         var now = today ?? DateOnly.FromDateTime(DateTime.UtcNow);
         var todayIso = now.ToString("yyyy-MM-dd");
@@ -155,7 +156,85 @@ public static class SecurityPerformance
         }
 
         var boundary = GetBoundaryDate(period, now);
+
+        if (useHourlyForShortPeriods && period is "1M" or "3M")
+        {
+            var hourlySeries = ComputeHourlySeriesForRange(period, boundary, todayIso, dailyPrices, intradayPrices, inceptionDate);
+            if (hourlySeries.Count >= 10)
+            {
+                return hourlySeries;
+            }
+        }
+
         return NormalizedFromBoundary(dailyPrices, boundary, todayIso, inceptionDate);
+    }
+
+    public static List<PerformancePoint> ComputeHourlySeriesForRange(
+        string period,
+        string boundaryDate,
+        string endDate,
+        IEnumerable<SecurityPerformancePrice> dailyPrices,
+        IEnumerable<SecurityPerformanceIntradayPrice> intradayPrices,
+        string? inceptionDate = null)
+    {
+        if (!string.IsNullOrWhiteSpace(inceptionDate) &&
+            string.CompareOrdinal(inceptionDate, boundaryDate) > 0)
+        {
+            return [];
+        }
+
+        // Downsample intraday points to uniform 1 point per UTC hour so the 5m tail has identical density to 1h bars
+        var hourlyBuckets = new SortedDictionary<long, (long Timestamp, long Price)>();
+        foreach (var p in intradayPrices)
+        {
+            if (p.Price <= 0) continue;
+            var utcDate = DateTimeOffset.FromUnixTimeSeconds(p.Timestamp).UtcDateTime.ToString("yyyy-MM-dd");
+            if (string.CompareOrdinal(utcDate, boundaryDate) <= 0 || string.CompareOrdinal(utcDate, endDate) > 0)
+                continue;
+
+            long bucket = p.Timestamp / 3600L;
+            if (!hourlyBuckets.TryGetValue(bucket, out var existing) || p.Timestamp >= existing.Timestamp)
+            {
+                hourlyBuckets[bucket] = (p.Timestamp, p.Price);
+            }
+        }
+
+        if (hourlyBuckets.Count < 10) return [];
+
+        // Verify hourly cache actually spans back near the boundary (don't truncate 1M/3M to a 5-day tail!)
+        var firstPt = hourlyBuckets.Values.First();
+        var firstDateStr = DateTimeOffset.FromUnixTimeSeconds(firstPt.Timestamp).UtcDateTime.ToString("yyyy-MM-dd");
+        if (DateOnly.TryParse(boundaryDate, out var boundD) && DateOnly.TryParse(firstDateStr, out var firstD))
+        {
+            int maxAllowedLeadGapDays = period == "1M" ? 10 : 20;
+            if (firstD.DayNumber - boundD.DayNumber > maxAllowedLeadGapDays)
+            {
+                return [];
+            }
+        }
+
+        // Baseline: latest daily close <= boundaryDate (matches daily return math exactly)
+        var baselineDaily = dailyPrices
+            .Where(p => p.Price > 0 && string.CompareOrdinal(p.Date, boundaryDate) <= 0)
+            .OrderBy(p => p.Date, StringComparer.Ordinal)
+            .LastOrDefault();
+
+        long baselinePrice = baselineDaily?.Price ?? firstPt.Price;
+        if (baselinePrice <= 0) return [];
+
+        long firstSnappedTs = hourlyBuckets.Keys.First() * 3600L;
+        var result = new List<PerformancePoint>(hourlyBuckets.Count + 1)
+        {
+            new PerformancePoint(FormatIsoUtc(firstSnappedTs - 1), 0.0)
+        };
+
+        foreach (var (bucket, (_, price)) in hourlyBuckets)
+        {
+            long snappedTs = bucket * 3600L;
+            result.Add(new PerformancePoint(FormatIsoUtc(snappedTs), (double)price / baselinePrice - 1.0));
+        }
+
+        return result;
     }
 
     private static List<PerformancePoint> ComputeIntradaySeries(
