@@ -268,4 +268,54 @@ public sealed class PortfolioAnalyticsTests
     }
 
     #endregion
+
+    #region PortfolioCoverageAnalytics
+
+    [Fact]
+    public void PortfolioCoverageAnalytics_ComputesYearsInvested_SwrCoverage_AndSavingsDeployment()
+    {
+        var cats = new List<Category>
+        {
+            new() { Id = "inc", Name = "Salary", Type = CategoryType.Income },
+            new() { Id = "fix", Name = "Rent", Type = CategoryType.Fixed },
+            new() { Id = "cyc", Name = "Groceries", Type = CategoryType.Cyclical },
+            new() { Id = "exc", Name = "Reimbursable", Type = CategoryType.Irregular, ExcludeFromReports = true }
+        };
+
+        var txns = new List<Transaction>();
+        // 12 months of 2025: Income $5000/mo ($60k/yr), Rent -$1500/mo ($18k/yr), Groceries -$1000/mo ($12k/yr)
+        // Total expenses = $30k/yr ($2500/mo), Net Cashflow = $30k/yr
+        for (int m = 1; m <= 12; m++)
+        {
+            txns.Add(new Transaction { Id = $"i{m}", Date = $"2025-{m:00}-01", Amount = 500_000, Description = "Payroll", AccountId = "a1", CategoryId = "inc" });
+            txns.Add(new Transaction { Id = $"f{m}", Date = $"2025-{m:00}-03", Amount = -150_000, Description = "Rent", AccountId = "a1", CategoryId = "fix" });
+            txns.Add(new Transaction { Id = $"c{m}", Date = $"2025-{m:00}-10", Amount = -100_000, Description = "Groceries", AccountId = "a1", CategoryId = "cyc" });
+            // Excluded category & transfer should not affect expense coverage
+            txns.Add(new Transaction { Id = $"e{m}", Date = $"2025-{m:00}-15", Amount = -90_000, Description = "Work Expense", AccountId = "a1", CategoryId = "exc" });
+            txns.Add(new Transaction { Id = $"x{m}", Date = $"2025-{m:00}-20", Amount = -200_000, Description = "Transfer", AccountId = "a1", TransferAccountId = "a2" });
+        }
+
+        // Portfolio value $300,000 -> 10.0 yrs of $30k annual expenses, 16.67 yrs of $18k fixed expenses
+        // 4% SWR = $12,000/yr = $1,000/mo -> 40.0% of $2,500/mo expenses, 66.7% of $1,500/mo fixed
+        // 2025 contributions = $24,000 of $30,000 net cashflow -> 80.0% deployed
+        var yearlySummary = new List<YearlyPortfolioSummaryRow>
+        {
+            new(2025, 250_000_00, 300_000_00, 50_000_00, 24_000_00, 26_000_00)
+        };
+
+        var cov = PortfolioCoverageAnalytics.Compute(300_000_00, yearlySummary, txns, cats);
+
+        Assert.True(cov.HasExpenseData);
+        Assert.Equal(12, cov.TrailingMonthsUsed);
+        Assert.Equal(3_000_000L, cov.TrailingAnnualExpensesCents);
+        Assert.Equal(1_800_000L, cov.TrailingAnnualFixedCents);
+        Assert.InRange(cov.YearsOfExpensesInvested!.Value, 9.99, 10.01);
+        Assert.InRange(cov.YearsOfFixedExpensesInvested!.Value, 16.66, 16.68);
+        Assert.Equal(100_000L, cov.ComputeSwrMonthlyCents(300_000_00, 0.04));
+        Assert.InRange(cov.ComputeSwrExpenseCoveragePct(300_000_00, 0.04)!.Value, 0.399, 0.401);
+        Assert.InRange(cov.OverallSavingsDeployedPct!.Value, 0.799, 0.801);
+        Assert.InRange(cov.DeploymentByYear[2025]!.Value, 0.799, 0.801);
+    }
+
+    #endregion
 }
