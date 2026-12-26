@@ -1,5 +1,6 @@
 # Local test data & personal finance exports (NEVER commit)
 /data/
+/screenshots/
 *.db
 *.db-wal
 *.db-shm

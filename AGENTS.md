@@ -7,7 +7,17 @@ Tally is a local-first Windows desktop personal finance and investment portfolio
 ## Automated QA & Git Hygiene (CRITICAL)
 
 - **Build & Test Gate:** After completing any set of code changes, you MUST run `dotnet build` and `dotnet test` in the terminal (use `-c Release` if a Debug instance of `Tally.exe` is currently running). Fix all compiler warnings, nullable warnings, Avalonia XAML/compiled-binding errors, and test failures immediately and re-run to verify.
-- **Privacy & Git Safety:** `/data/` contains real personal finance backup exports for local testing and is ignored by `.gitignore`. **NEVER commit `/data/`, `*.db`, `finance-backup-*.json`, or copy personal transaction text/amounts into source files, docs, or tests.** Integration tests that optionally read `data/` must skip gracefully when absent.
+- **Visual QA (Screenshot Tool):** After making non-trivial UI/layout/style changes, capture and visually inspect screenshots using the built-in `tools/Tally.Screenshotter` harness (which runs against 100% synthetic data in an isolated temp directory and cleans up on exit):
+  ```powershell
+  # Capture all views, expanded editors, and modals into ./screenshots (gitignored)
+  dotnet run --project tools/Tally.Screenshotter -- --out screenshots
+
+  # Fast targeted capture while iterating on specific views
+  dotnet run --project tools/Tally.Screenshotter -- --out screenshots --only Transactions,Trades,Settings
+
+  # Optional flags: --scale xs|sm|md|lg|xl  --privacy  --width 960 --height 640
+  ```
+- **Privacy & Git Safety:** `/data/` contains real personal finance backup exports for local testing and is ignored by `.gitignore` (along with `/screenshots/`). **NEVER commit `/data/`, `/screenshots/`, `*.db`, `finance-backup-*.json`, or copy personal transaction text/amounts into source files, docs, or tests.** Integration tests that optionally read `data/` must skip gracefully when absent.
 - **No Visual Studio / No C++ Build Tools:** Keep the project buildable purely from PowerShell/CLI (`dotnet build`, `dotnet test`, `dotnet run`, `.\publish.ps1`) using the `.NET 10 SDK`. Do **not** enable `PublishAot` (which requires MSVC C++ Build Tools on Windows).
 
 ---
@@ -18,6 +28,7 @@ Tally is a local-first Windows desktop personal finance and investment portfolio
   - `src/Tally.Core` (`net10.0`) — Pure .NET class library (models, SQLite persistence, stores, domain algorithms, Yahoo Finance client, Google OAuth & Drive sync). Zero Avalonia dependency.
   - `src/Tally.App` (`net10.0`, `WinExe`, `AssemblyName=Tally`) — Avalonia 12 desktop executable with DI, views, ViewModels, custom chart controls, and modals.
   - `tests/Tally.Tests` (`net10.0`, xUnit) — Unit and optional local-fixture integration tests.
+  - `tools/Tally.Screenshotter` (`net10.0`, `Exe`) — Automated visual QA screenshot runner that seeds synthetic sample data into a temp DB and renders all views, inline editors, and modals to PNGs.
   - `publish.ps1` — Cleans old release outputs and publishes a compressed self-contained single-file `publish\Tally.exe`.
 - **Runtime & UI:**
   - **.NET 10** (`net10.0`), strict C# (`<Nullable>enable</Nullable>`, `<ImplicitUsings>enable</ImplicitUsings>`).
@@ -31,7 +42,7 @@ Tally is a local-first Windows desktop personal finance and investment portfolio
 
 ---
 
-## Theme & Styling
+## Theme, Visual & Behavioral Consistency
 
 - Dark mode is forced (`RequestedThemeVariant="Dark"`).
 - Theme tokens, Tabler SVG icon geometries, and control styles live in `src/Tally.App/Styles/` (`ThemeColors.axaml`, `Icons.axaml`, `ControlStyles.axaml`):
@@ -40,10 +51,23 @@ Tally is a local-first Windows desktop personal finance and investment portfolio
   - `Income` / `Accent` (positive amounts, TWR, positive gain): `#2D8E50`
   - `Warning`: `#C4841A` / `#DFA638`
   - `Expense` / `Danger` (negative amounts, destructive actions): `#B33030` (negative portfolio gain bar: `#E03131`)
-- Typography:
-  - **Inter** (`Avalonia.Fonts.Inter`) for UI text and **Inter with OpenType tabular numerals (`tnum`)** (`NumFont`) right-aligned for financial amounts, units, prices, and percentages.
-  - **Monospace** (`Cascadia Code / Consolas`, `MonoFont`) for regex patterns and target allocation equation inputs.
-- Global UI scale (`fontSize` setting: `xs`=0.8x, `sm`=0.9x, `md`=1.0x, `lg`=1.15x, `xl`=1.3x) applied via `LayoutTransformControl`.
+- **Typography & Input Classes:**
+  - **Inter** (`UiFont`) for UI text; **Inter with OpenType tabular numerals (`tnum`)** (`NumFont`) for dates, financial amounts, units, prices, and percentages.
+  - On `TextBlock`: use `Classes="mono"` for tabular numeric/date display.
+  - On `TextBox`: use `Classes="num"` (`NumFont` + `tnum`) for dates, amounts, units, prices, fees, tickers, and ISINs so they visually match adjacent Inter inputs. Reserve `Classes="mono"` (`MonoFont` = Cascadia Code/Consolas) strictly for code/formula inputs (regex patterns and target allocation equations).
+  - Global UI scale (`fontSize` setting: `xs`=0.8x, `sm`=0.9x, `md`=1.0x, `lg`=1.15x, `xl`=1.3x) applied via `LayoutTransformControl`.
+- **Unified Control Sizing & Styling:**
+  - All standard toolbar/form controls (`TextBox`, `ComboBox`, `NumericUpDown`, `ToggleButton`, `Button.pill`, and action buttons `primary`/`secondary`/`subtle`/`danger`/`danger-subtle`) share `MinHeight="34"`, `CornerRadius="6"`, `BorderThickness="1"`, `FontSize="13"`, and `VerticalContentAlignment="Center"` in `ControlStyles.axaml`. Avoid ad-hoc `Padding`/`FontSize` overrides on standard buttons or inputs.
+  - Use the `.compact` modifier (`Classes="subtle compact"`, `Classes="secondary compact"`, `Classes="danger-subtle compact"`) for inline table row buttons (`MinHeight="26"`, `FontSize="12"`), and `Classes="pill compact"` for dense pill selectors and segmented bars.
+  - Avoid combining `HorizontalAlignment="Left"` with `MaxWidth` on multi-column `Grid` forms (Avalonia collapses `*` columns to placeholder width); let multi-column editor cards stretch full width, and give standalone narrow inputs an explicit `Width` so they do not resize while typing.
+- **Tables & Sorting Standards:**
+  - **Card Clipping:** Always wrap `DataGrid` and custom table cards in `<Border Classes="card" Padding="0" ClipToBounds="True">` so header bars respect the 8px rounded card corners.
+  - **Header-Click Sorting Only:** Standardize all `DataGrid` tables on column-header sorting (`CanUserSortColumns="True"`). Never add separate "Sort: Newest/Oldest" toggle buttons. Intentional exceptions: drag-and-drop priority tables (`CategoriesView`, `RulesView`), the fixed-timeframe `Performance by Period` matrix (`SecurityPerformanceView`), and CSV column mapping (`ImportWizardView` Step 2).
+  - **Raw Sort Keys (`SortMemberPath`):** `DataGridTemplateColumn` does not infer a sort path—always set `SortMemberPath` explicitly to a raw numeric/date/boolean property (e.g., `AmountCents`, `Units`, `PricePerUnit`, `TotalCents`, `Percent`, `Year`, `Date`, `SizeBytes`), never a formatted currency/percent display string. Mark non-data columns (checkboxes, action buttons) with `CanUserSort="False"`.
+  - **Default Sort Indicator:** Attach `controls:DataGridSortHelper.DefaultSortMember` and `DefaultSortDirection` on every sortable `DataGrid` so the active sort chevron is shown on load and toggles cleanly on first click.
+  - **Right-Aligned Numeric Columns:** Right-align both numeric cell values and headers via `<DataGridTemplateColumn.Header><TextBlock Text="..." HorizontalAlignment="Right" /></DataGridTemplateColumn.Header>`. `DataGridSortHelper` automatically aligns the header and places the sort chevron immediately next to the label.
+  - **Pinned Total Rows:** Never mix a `"Total"` summary row into a sortable `DataGrid`'s `ItemsSource`. Render it as a pinned `<Border Classes="table-total-row">` footer below the `DataGrid` inside the same card `Border` with matching `ColumnDefinitions` and `12px` horizontal cell margin.
+  - **Column Widths & Trimming:** Size `YYYY-MM-DD` Date columns to at least `Width="115"`–`120` (with `Classes="mono"` tabular numerals). When pairing a badge with trimmed text inside a cell, use `<Grid ColumnDefinitions="Auto,*">` rather than a horizontal `StackPanel` so `TextTrimming="CharacterEllipsis"` actually triggers.
 
 ---
 
