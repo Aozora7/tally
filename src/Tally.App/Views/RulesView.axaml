@@ -134,7 +134,7 @@
                 BorderBrush="{StaticResource BorderBrush}"
                 BorderThickness="0,0,0,1"
                 Padding="14,10">
-          <Grid ColumnDefinitions="180,*,185,105,145" ColumnSpacing="10">
+          <Grid ColumnDefinitions="180,*,185,110,145" ColumnSpacing="14">
             <TextBlock Grid.Column="0" Text="Name" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
             <TextBlock Grid.Column="1" Text="Conditions" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
             <TextBlock Grid.Column="2" Text="Action" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
@@ -153,7 +153,7 @@
                         PointerPressed="OnRowPointerPressed"
                         PointerMoved="OnRowPointerMoved"
                         PointerReleased="OnRowPointerReleased">
-                  <Grid ColumnDefinitions="180,*,185,105,145" ColumnSpacing="10">
+                  <Grid ColumnDefinitions="180,*,185,110,145" ColumnSpacing="14">
                     <TextBlock Grid.Column="0" Text="{Binding Name}" VerticalAlignment="Center" FontSize="13" TextTrimming="CharacterEllipsis" />
 
                     <TextBlock Grid.Column="1"

@@ -87,6 +87,8 @@ public static class ChartTickCalculator
             _ => 12
         };
 
+        int minIndexGap = Math.Max(1, n / 16);
+        int lastPlacedIdx = -minIndexGap;
         string? lastSeenYm = null;
         for (int i = 0; i < n; i++)
         {
@@ -96,11 +98,14 @@ public static class ChartTickCalculator
             if (ym == lastSeenYm) continue;
             lastSeenYm = ym;
 
+            if (i - lastPlacedIdx < minIndexGap) continue;
+
             if (int.TryParse(ym.AsSpan(5, 2), out var month) && month is >= 1 and <= 12)
             {
                 if ((month - 1) % step == 0)
                 {
                     labels[i] = MonthNames[month - 1];
+                    lastPlacedIdx = i;
                 }
             }
         }

@@ -24,196 +24,203 @@
     <Grid RowDefinitions="Auto,6,*">
       <!-- Detail Editor Card -->
       <Border Grid.Row="0" Classes="card" IsVisible="{Binding HasSelection}">
-        <ScrollViewer MaxHeight="380" VerticalScrollBarVisibility="Auto">
-          <StackPanel Spacing="12">
-            <!-- Header Row: Editable Date + Description + Amount -->
-            <Grid ColumnDefinitions="130,*,Auto" ColumnSpacing="10">
-              <TextBox Grid.Column="0" Text="{Binding EditDate}" Classes="num" PlaceholderText="YYYY-MM-DD" />
-              <TextBox Grid.Column="1" Text="{Binding EditDescription}" PlaceholderText="Description" />
-              <TextBlock Grid.Column="2"
-                         Text="{Binding SelectedAmountDisplay}"
-                         Foreground="{Binding SelectedAmountBrush}"
-                         Classes="mono"
-                         FontSize="18"
-                         FontWeight="SemiBold"
-                         VerticalAlignment="Center"
-                         Margin="8,0,0,0" />
-            </Grid>
+        <DockPanel>
+          <!-- Footer Actions pinned at bottom of card so Save/Delete are always visible -->
+          <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="10" Margin="0,12,0,0">
+            <Button Grid.Column="0" Content="Delete" Classes="danger-subtle" Command="{Binding DeleteCurrentCommand}" />
+            <Button Grid.Column="1" Content="Create Rule" Classes="subtle" Command="{Binding CreateRuleFromCurrentCommand}" />
+            <TextBlock Grid.Column="2"
+                       Text="{Binding ValidationMessage}"
+                       Foreground="#E05252"
+                       FontSize="12"
+                       HorizontalAlignment="Right"
+                       VerticalAlignment="Center"
+                       IsVisible="{Binding ValidationMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <Button Grid.Column="3"
+                    Content="Save to Transactions (Ctrl+Enter)"
+                    Classes="primary"
+                    Command="{Binding SaveCurrentCommand}"
+                    IsEnabled="{Binding CanSave}" />
+          </Grid>
 
-            <Separator Background="{StaticResource SubtleBorderBrush}" />
-
-            <!-- Account Pills -->
-            <StackPanel Spacing="6">
-              <TextBlock Text="Account" Classes="muted" FontWeight="SemiBold" />
-              <ItemsControl ItemsSource="{Binding AccountPills}">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate>
-                    <WrapPanel Orientation="Horizontal" />
-                  </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:PillOptionViewModel">
-                    <Button Content="{Binding Label}"
-                            Classes="pill compact"
-                            Classes.active="{Binding IsSelected}"
-                            Margin="0,0,6,6"
-                            Command="{Binding $parent[UserControl].((vm:TriageViewModel)DataContext).SelectAccountPillCommand}"
-                            CommandParameter="{Binding}" />
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
-
-            <!-- Normal Mode: Suggestions, Category & Transfer Pills -->
-            <StackPanel Spacing="10" IsVisible="{Binding !IsSplitMode}">
-              <StackPanel Spacing="6" IsVisible="{Binding HasSuggestions}">
-                <TextBlock Text="Suggested" Foreground="{StaticResource BrandBrush}" FontSize="12" FontWeight="SemiBold" />
-                <ItemsControl ItemsSource="{Binding Suggestions}">
-                  <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                      <WrapPanel Orientation="Horizontal" />
-                    </ItemsPanelTemplate>
-                  </ItemsControl.ItemsPanel>
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:TriageSuggestionChipViewModel">
-                      <Button Content="{Binding Label}"
-                              Classes="secondary compact"
-                              Margin="0,0,6,6"
-                              Command="{Binding $parent[UserControl].((vm:TriageViewModel)DataContext).ApplySuggestionCommand}"
-                              CommandParameter="{Binding}" />
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
-
-              <StackPanel Spacing="6">
-                <TextBlock Text="Category" Classes="muted" FontWeight="SemiBold" />
-                <ItemsControl ItemsSource="{Binding CategoryPills}">
-                  <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                      <WrapPanel Orientation="Horizontal" />
-                    </ItemsPanelTemplate>
-                  </ItemsControl.ItemsPanel>
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:PillOptionViewModel">
-                      <Button Content="{Binding Label}"
-                              Classes="pill compact"
-                              Classes.active="{Binding IsSelected}"
-                              Margin="0,0,6,6"
-                              Command="{Binding $parent[UserControl].((vm:TriageViewModel)DataContext).SelectCategoryPillCommand}"
-                              CommandParameter="{Binding}" />
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
-
-              <StackPanel Spacing="6">
-                <TextBlock Text="Transfer To" Classes="muted" FontWeight="SemiBold" />
-                <ItemsControl ItemsSource="{Binding TransferPills}">
-                  <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                      <WrapPanel Orientation="Horizontal" />
-                    </ItemsPanelTemplate>
-                  </ItemsControl.ItemsPanel>
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:PillOptionViewModel">
-                      <Button Content="{Binding Label}"
-                              Classes="pill compact"
-                              Classes.active="{Binding IsSelected}"
-                              Margin="0,0,6,6"
-                              Command="{Binding $parent[UserControl].((vm:TriageViewModel)DataContext).SelectTransferPillCommand}"
-                              CommandParameter="{Binding}" />
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
-            </StackPanel>
-
-            <!-- Split Mode Editor -->
-            <StackPanel Spacing="8" IsVisible="{Binding IsSplitMode}">
-              <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
-                <TextBlock Text="Split Parts" FontWeight="SemiBold" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="1"
-                           Text="{Binding SplitRemainingText}"
+          <ScrollViewer MaxHeight="380" VerticalScrollBarVisibility="Auto" Padding="0,0,10,0">
+            <StackPanel Spacing="10">
+              <!-- Header Row: Editable Date + Description + Amount -->
+              <Grid ColumnDefinitions="130,*,Auto" ColumnSpacing="10">
+                <TextBox Grid.Column="0" Text="{Binding EditDate}" Classes="num" PlaceholderText="YYYY-MM-DD" />
+                <TextBox Grid.Column="1" Text="{Binding EditDescription}" PlaceholderText="Description" />
+                <TextBlock Grid.Column="2"
+                           Text="{Binding SelectedAmountDisplay}"
+                           Foreground="{Binding SelectedAmountBrush}"
                            Classes="mono"
-                           FontSize="12"
-                           Foreground="{StaticResource WarningBrightBrush}"
-                           VerticalAlignment="Center" />
-                <Button Grid.Column="2" Content="+ Add Part" Classes="subtle compact" Command="{Binding AddSplitPartCommand}" />
+                           FontSize="18"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center"
+                           Margin="8,0,0,0" />
               </Grid>
 
-              <ItemsControl ItemsSource="{Binding SplitParts}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:SplitPartViewModel">
-                    <Grid ColumnDefinitions="110,*,160,160,Auto" ColumnSpacing="8" Margin="0,4">
-                      <TextBox Grid.Column="0" Text="{Binding AmountText}" Classes="num" PlaceholderText="0.00" />
-                      <TextBox Grid.Column="1" Text="{Binding Description}" PlaceholderText="Part description" />
-                      <ComboBox Grid.Column="2"
-                                ItemsSource="{Binding $parent[UserControl].((vm:TriageViewModel)DataContext).AvailableCategories}"
-                                SelectedItem="{Binding SelectedCategory}"
-                                PlaceholderText="Category"
-                                HorizontalAlignment="Stretch">
-                        <ComboBox.ItemTemplate>
-                          <DataTemplate x:DataType="models:Category">
-                            <TextBlock Text="{Binding Name}" />
-                          </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                      </ComboBox>
-                      <ComboBox Grid.Column="3"
-                                ItemsSource="{Binding $parent[UserControl].((vm:TriageViewModel)DataContext).AvailableAccounts}"
-                                SelectedItem="{Binding SelectedTransferAccount}"
-                                PlaceholderText="Transfer"
-                                HorizontalAlignment="Stretch">
-                        <ComboBox.ItemTemplate>
-                          <DataTemplate x:DataType="models:Account">
-                            <TextBlock Text="{Binding Name}" />
-                          </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                      </ComboBox>
-                      <Button Grid.Column="4"
-                              Content="✕"
-                              Classes="icon-btn"
-                              Command="{Binding $parent[UserControl].((vm:TriageViewModel)DataContext).RemoveSplitPartCommand}"
+              <Separator Background="{StaticResource SubtleBorderBrush}" />
+
+              <!-- Account Pills -->
+              <StackPanel Spacing="4">
+                <TextBlock Text="Account" Classes="muted" FontWeight="SemiBold" />
+                <ItemsControl ItemsSource="{Binding AccountPills}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PillOptionViewModel">
+                      <Button Content="{Binding Label}"
+                              Classes="pill compact"
+                              Classes.active="{Binding IsSelected}"
+                              Margin="0,0,6,4"
+                              Command="{Binding $parent[UserControl].((vm:TriageViewModel)DataContext).SelectAccountPillCommand}"
                               CommandParameter="{Binding}" />
-                    </Grid>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+
+              <!-- Normal Mode: Suggestions, Category & Transfer Pills -->
+              <StackPanel Spacing="8" IsVisible="{Binding !IsSplitMode}">
+                <WrapPanel Orientation="Horizontal" IsVisible="{Binding HasSuggestions}">
+                  <TextBlock Text="Suggested:"
+                             Foreground="{StaticResource BrandBrush}"
+                             FontSize="12"
+                             FontWeight="SemiBold"
+                             VerticalAlignment="Center"
+                             Margin="0,0,8,4" />
+                  <ItemsControl ItemsSource="{Binding Suggestions}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:TriageSuggestionChipViewModel">
+                        <Button Content="{Binding Label}"
+                                Classes="secondary compact"
+                                Margin="0,0,6,4"
+                                Command="{Binding $parent[UserControl].((vm:TriageViewModel)DataContext).ApplySuggestionCommand}"
+                                CommandParameter="{Binding}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </WrapPanel>
+
+                <StackPanel Spacing="4">
+                  <TextBlock Text="Category" Classes="muted" FontWeight="SemiBold" />
+                  <ItemsControl ItemsSource="{Binding CategoryPills}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:PillOptionViewModel">
+                        <Button Content="{Binding Label}"
+                                Classes="pill compact"
+                                Classes.active="{Binding IsSelected}"
+                                Margin="0,0,6,4"
+                                Command="{Binding $parent[UserControl].((vm:TriageViewModel)DataContext).SelectCategoryPillCommand}"
+                                CommandParameter="{Binding}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                  <TextBlock Text="Transfer To" Classes="muted" FontWeight="SemiBold" />
+                  <ItemsControl ItemsSource="{Binding TransferPills}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:PillOptionViewModel">
+                        <Button Content="{Binding Label}"
+                                Classes="pill compact"
+                                Classes.active="{Binding IsSelected}"
+                                Margin="0,0,6,4"
+                                Command="{Binding $parent[UserControl].((vm:TriageViewModel)DataContext).SelectTransferPillCommand}"
+                                CommandParameter="{Binding}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </StackPanel>
+
+              <!-- Split Mode Editor -->
+              <StackPanel Spacing="8" IsVisible="{Binding IsSplitMode}">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                  <TextBlock Text="Split Parts" FontWeight="SemiBold" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1"
+                             Text="{Binding SplitRemainingText}"
+                             Classes="mono"
+                             FontSize="12"
+                             Foreground="{StaticResource WarningBrightBrush}"
+                             VerticalAlignment="Center" />
+                  <Button Grid.Column="2" Content="+ Add Part" Classes="subtle compact" Command="{Binding AddSplitPartCommand}" />
+                </Grid>
+
+                <ItemsControl ItemsSource="{Binding SplitParts}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SplitPartViewModel">
+                      <Grid ColumnDefinitions="110,*,160,160,Auto" ColumnSpacing="8" Margin="0,4">
+                        <TextBox Grid.Column="0" Text="{Binding AmountText}" Classes="num" PlaceholderText="0.00" />
+                        <TextBox Grid.Column="1" Text="{Binding Description}" PlaceholderText="Part description" />
+                        <ComboBox Grid.Column="2"
+                                  ItemsSource="{Binding $parent[UserControl].((vm:TriageViewModel)DataContext).AvailableCategories}"
+                                  SelectedItem="{Binding SelectedCategory}"
+                                  PlaceholderText="Category"
+                                  HorizontalAlignment="Stretch">
+                          <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="models:Category">
+                              <TextBlock Text="{Binding Name}" />
+                            </DataTemplate>
+                          </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <ComboBox Grid.Column="3"
+                                  ItemsSource="{Binding $parent[UserControl].((vm:TriageViewModel)DataContext).AvailableAccounts}"
+                                  SelectedItem="{Binding SelectedTransferAccount}"
+                                  PlaceholderText="Transfer"
+                                  HorizontalAlignment="Stretch">
+                          <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="models:Account">
+                              <TextBlock Text="{Binding Name}" />
+                            </DataTemplate>
+                          </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Button Grid.Column="4"
+                                Content="✕"
+                                Classes="icon-btn"
+                                Command="{Binding $parent[UserControl].((vm:TriageViewModel)DataContext).RemoveSplitPartCommand}"
+                                CommandParameter="{Binding}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+
+              <!-- Split Toggle -->
+              <Button Content="Split Transaction"
+                      Classes="secondary"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center"
+                      Command="{Binding ToggleSplitModeCommand}"
+                      IsVisible="{Binding !IsSplitMode}" />
+              <Button Content="Cancel Split"
+                      Classes="subtle"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center"
+                      Command="{Binding ToggleSplitModeCommand}"
+                      IsVisible="{Binding IsSplitMode}" />
             </StackPanel>
-
-            <!-- Split Toggle -->
-            <Button Content="Split Transaction"
-                    Classes="secondary"
-                    HorizontalAlignment="Stretch"
-                    HorizontalContentAlignment="Center"
-                    Command="{Binding ToggleSplitModeCommand}"
-                    IsVisible="{Binding !IsSplitMode}" />
-            <Button Content="Cancel Split"
-                    Classes="subtle"
-                    HorizontalAlignment="Stretch"
-                    HorizontalContentAlignment="Center"
-                    Command="{Binding ToggleSplitModeCommand}"
-                    IsVisible="{Binding IsSplitMode}" />
-
-            <!-- Footer Actions -->
-            <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="10">
-              <Button Grid.Column="0" Content="Delete" Classes="danger-subtle" Command="{Binding DeleteCurrentCommand}" />
-              <Button Grid.Column="1" Content="Create Rule" Classes="subtle" Command="{Binding CreateRuleFromCurrentCommand}" />
-              <TextBlock Grid.Column="2"
-                         Text="{Binding ValidationMessage}"
-                         Foreground="#E05252"
-                         FontSize="12"
-                         HorizontalAlignment="Right"
-                         VerticalAlignment="Center"
-                         IsVisible="{Binding ValidationMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-              <Button Grid.Column="3"
-                      Content="Save to Transactions (Ctrl+Enter)"
-                      Classes="primary"
-                      Command="{Binding SaveCurrentCommand}"
-                      IsEnabled="{Binding CanSave}" />
-            </Grid>
-          </StackPanel>
-        </ScrollViewer>
+          </ScrollViewer>
+        </DockPanel>
       </Border>
 
       <!-- Empty State Card -->
