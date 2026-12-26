@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using Tally.Core.Domain;
 using Tally.Core.Models;
 using Tally.Core.Persistence;
 using Tally.Core.Services;
@@ -259,5 +260,167 @@ public sealed class PriceRefreshTests : IDisposable
         Assert.Equal(422_500L, data.Securities.SecurityPerformanceIntradayPrices.Single(p => p.SecurityId == s2.Id).Price);
         Assert.Equal("2020-01-01", data.Securities.GetPerformanceMetadata(s1.Id)?.InceptionDate);
         Assert.Equal("2021-01-01", data.Securities.GetPerformanceMetadata(s2.Id)?.InceptionDate);
+    }
+
+    private sealed class SequenceMockHandler : HttpMessageHandler
+    {
+        private readonly Func<HttpRequestMessage, int, HttpResponseMessage> _handler;
+        public int CallCount { get; private set; }
+        public List<string> RequestedUrls { get; } = [];
+
+        public SequenceMockHandler(Func<HttpRequestMessage, int, HttpResponseMessage> handler)
+        {
+            _handler = handler;
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            CallCount++;
+            RequestedUrls.Add(request.RequestUri!.ToString());
+            return Task.FromResult(_handler(request, CallCount));
+        }
+    }
+
+    [Fact]
+    public async Task YahooFinanceClient_RetriesOnHttp429_AndSucceeds()
+    {
+        var handler = new SequenceMockHandler((_, call) =>
+        {
+            if (call == 1)
+            {
+                return new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            }
+            return JsonResponse("""
+                {
+                  "chart": {
+                    "result": [
+                      {
+                        "meta": { "regularMarketPrice": 123.45 },
+                        "timestamp": [],
+                        "indicators": { "quote": [ { "close": [] } ] }
+                      }
+                    ]
+                  }
+                }
+                """);
+        });
+
+        var client = new YahooFinanceClient(
+            new HttpClient(handler),
+            requestDelay: TimeSpan.Zero,
+            retryBaseDelay: TimeSpan.Zero);
+
+        var price = await client.FetchCurrentPriceAsync("TEST");
+        Assert.Equal(2, handler.CallCount);
+        Assert.Equal(1_234_500L, price);
+    }
+
+    [Fact]
+    public async Task RefreshPerformancePricesAsync_UsesIncrementalRange_AndDerivesMonthlyCache()
+    {
+        var (data, queue) = CreateHarness();
+        await using var _ = queue;
+        await data.LoadAllAsync();
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var oldDate = today.AddYears(-6);
+        var recentDate = today.AddDays(-3);
+
+        var sec = data.Securities.AddSecurity("INC.DE");
+        data.Securities.AddTrade(new SecurityTransaction
+        {
+            Id = Guid.NewGuid().ToString(),
+            Date = oldDate.ToString("yyyy-MM-dd"),
+            Type = SecurityTransactionType.Buy,
+            SecurityId = sec.Id,
+            Units = 10_0000,
+            PricePerUnit = 100_0000,
+            Fees = 0
+        });
+
+        var requiredStart = SecurityPerformance.GetRequiredHistoryStart(data.Securities.SecurityTransactions, today);
+        data.Securities.ApplyPerformancePriceUpdates(
+        [
+            new SecurityPerformanceBatchUpdate(
+                sec.Id,
+                null,
+                null,
+                [
+                    new SecurityPerformancePrice { SecurityId = sec.Id, Date = requiredStart.ToString("yyyy-MM-dd"), Price = 95_0000 },
+                    new SecurityPerformancePrice { SecurityId = sec.Id, Date = recentDate.ToString("yyyy-MM-dd"), Price = 150_0000 }
+                ],
+                [],
+                new SecurityPerformanceMetadata { SecurityId = sec.Id, InceptionDate = requiredStart.AddYears(-1).ToString("yyyy-MM-dd"), CacheVersion = YahooFinanceClient.PerformanceCacheVersion })
+        ]);
+
+        var barTs = new DateTimeOffset(today.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).ToUnixTimeSeconds();
+        var handler = new SequenceMockHandler((_, _) => JsonResponse($$"""
+            {
+              "chart": {
+                "result": [
+                  {
+                    "meta": {
+                      "exchangeTimezoneName": "UTC",
+                      "firstTradeDate": 1400000000
+                    },
+                    "timestamp": [{{barTs}}],
+                    "indicators": {
+                      "quote": [
+                        {
+                          "open": [155.0],
+                          "high": [156.0],
+                          "low": [154.0],
+                          "close": [155.5],
+                          "volume": [1000]
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+            """));
+
+        var yahoo = new YahooFinanceClient(new HttpClient(handler), TimeSpan.Zero, TimeSpan.Zero);
+        var refresh = new PriceRefreshService(yahoo, data.Securities);
+
+        var (refreshed, errors) = await refresh.RefreshPerformancePricesAsync();
+
+        Assert.Equal(1, refreshed);
+        Assert.Empty(errors);
+
+        var dailyUrl = handler.RequestedUrls.First(u => u.Contains("interval=1d"));
+        var expectedIncrementalStart = new DateTimeOffset(recentDate.AddDays(-7).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).ToUnixTimeSeconds();
+        Assert.Contains($"period1={expectedIncrementalStart}", dailyUrl);
+
+        var currentYm = today.ToString("yyyy-MM");
+        Assert.Equal(1_555_000L, data.Securities.GetPriceCacheEntry(sec.Id, currentYm)?.Price);
+    }
+
+    [Fact]
+    public void MergeIntradayHistory_DownsamplesAged5mBarsToHourly_AndKeepsFresh5mTail()
+    {
+        var today = new DateOnly(2026, 6, 30);
+        var oldBase = new DateTimeOffset(2026, 6, 20, 14, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
+        var cached = new List<SecurityPerformanceIntradayPrice>
+        {
+            new() { SecurityId = "s1", Timestamp = oldBase, Price = 100_0000 },
+            new() { SecurityId = "s1", Timestamp = oldBase + 300, Price = 101_0000 },
+            new() { SecurityId = "s1", Timestamp = oldBase + 600, Price = 102_0000 },
+        };
+
+        var freshBase = new DateTimeOffset(2026, 6, 29, 14, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
+        var freshFiveMin = new List<(long Timestamp, long Price)>
+        {
+            (freshBase, 105_0000),
+            (freshBase + 300, 106_0000),
+            (freshBase + 600, 107_0000),
+        };
+
+        var merged = PriceRefreshService.MergeIntradayHistory(cached, [], freshFiveMin, today);
+        Assert.Equal(4, merged.Count);
+        Assert.Equal((oldBase + 600, 102_0000L), merged[0]);
+        Assert.Equal((freshBase, 105_0000L), merged[1]);
+        Assert.Equal((freshBase + 600, 107_0000L), merged[3]);
     }
 }
