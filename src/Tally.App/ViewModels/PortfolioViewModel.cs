@@ -241,11 +241,12 @@ public sealed partial class PortfolioViewModel : ViewModelBase
     [ObservableProperty] private RectangularSection[] _drawdownSections = [];
     [ObservableProperty] private Func<int, ChartTooltipData?>? _drawdownTooltipProvider;
 
-    // Chart 3: Portfolio Value Over Time
+    // Chart 3: Portfolio Value Over Time (Line + Area)
     [ObservableProperty] private ISeries[] _valueSeries = [];
     [ObservableProperty] private Axis[] _valueXAxes = [];
     [ObservableProperty] private Axis[] _valueYAxes = [];
     [ObservableProperty] private RectangularSection[] _valueSections = [];
+    [ObservableProperty] private ChartLegendItem[] _valueLegendItems = [];
     [ObservableProperty] private Func<int, ChartTooltipData?>? _valueTooltipProvider;
 
     [ObservableProperty] private YearlyPortfolioRowViewModel? _yearlySummaryTotal;
@@ -432,8 +433,8 @@ public sealed partial class PortfolioViewModel : ViewModelBase
         // Chart 1 & Chart 2: TWR + Drawdown (Daily / Weekly / Monthly)
         BuildTwrAndDrawdownCharts(perf, dailyPerf, greenBrush, redBrush);
 
-        // Chart 3: Portfolio Value Over Time (monthly stacked bars)
-        BuildValueChart(perf, currency, privacy, blueBrush, greenBrush, lossBrush);
+        // Chart 3: Portfolio Value Over Time (Line + Area, synced to Daily/Weekly/Monthly)
+        BuildValueChart(perf, dailyPerf, currency, privacy, blueBrush, greenBrush, lossBrush);
 
         // Yearly Summary Table
         BuildYearlySummaryTable(perf, currency, privacy, greenBrush, redBrush, blueBrush, neutralBrush);
@@ -637,64 +638,153 @@ public sealed partial class PortfolioViewModel : ViewModelBase
 
     private void BuildValueChart(
         PortfolioPerformanceResult perf,
+        DailyPortfolioResult dailyPerf,
         string currency,
         bool privacy,
         IBrush blueBrush,
         IBrush greenBrush,
         IBrush lossBrush)
     {
+        ValueLegendItems =
+        [
+            new ChartLegendItem(greenBrush, "Portfolio Value"),
+            new ChartLegendItem(blueBrush, "Cost Basis")
+        ];
+
+        var res = EffectiveResolution;
+
+        if (dailyPerf.HasDailyData && res is "Daily" or "Weekly")
+        {
+            var rawPts = res == "Weekly" ? dailyPerf.WeeklyPoints : dailyPerf.DailyPoints;
+            // Exclude transient 0-value full-liquidation transition days so brokerage switches don't draw a 1-day needle to 0
+            var pts = rawPts.Where(p => p.TotalValueCents > 0).ToList();
+            if (pts.Count == 0) pts = rawPts.ToList();
+
+            var dates = pts.Select(p => p.Date).ToList();
+            var groups = ChartTickCalculator.ComputeYearGroups(dates);
+
+            var totalVals = pts.Select(p => Math.Max(0.0, p.TotalValueCents / 100.0)).ToArray();
+            var costBasisVals = pts.Select(p => Math.Max(0.0, p.CostBasisCents / 100.0)).ToArray();
+
+            double maxVal = 0;
+            for (int i = 0; i < pts.Count; i++)
+            {
+                if (totalVals[i] > maxVal) maxVal = totalVals[i];
+                if (costBasisVals[i] > maxVal) maxVal = costBasisVals[i];
+            }
+
+            ValueSeries =
+            [
+                new LineSeries<double>
+                {
+                    Name = "Portfolio Value",
+                    Values = totalVals,
+                    Stroke = new SolidColorPaint(ChartHelpers.ParseSkColor("#2D8E50"), 1.8f),
+                    Fill = new SolidColorPaint(new SKColor(45, 142, 80, 46)),
+                    GeometrySize = 0,
+                    GeometryFill = null,
+                    GeometryStroke = null,
+                    IsHoverable = false,
+                    LineSmoothness = 0,
+                    ZIndex = 2
+                },
+                new LineSeries<double>
+                {
+                    Name = "Cost Basis",
+                    Values = costBasisVals,
+                    Stroke = new SolidColorPaint(ChartHelpers.ParseSkColor("#1791E8"), 1.6f),
+                    Fill = new SolidColorPaint(new SKColor(23, 145, 232, 56)),
+                    GeometrySize = 0,
+                    GeometryFill = null,
+                    GeometryStroke = null,
+                    IsHoverable = false,
+                    LineSmoothness = 0,
+                    ZIndex = 3
+                }
+            ];
+            ValueXAxes = ChartHelpers.BuildDailyDualXAxes(dates, isLineChart: true);
+            var (valYAxes, valMinY) = ChartHelpers.BuildCurrencyYAxis(currency, privacy, maxVal);
+            ValueYAxes = valYAxes;
+            ValueSections = ChartHelpers.BuildYearBandSections(
+                groups,
+                minX: 0,
+                maxX: Math.Max(1, dates.Count - 1),
+                minY: valMinY).ToArray();
+
+            ValueTooltipProvider = idx =>
+            {
+                if (idx < 0 || idx >= pts.Count) return null;
+                var pt = pts[idx];
+                long gainLoss = pt.TotalValueCents - pt.CostBasisCents;
+                var glBrush = gainLoss >= 0 ? greenBrush : lossBrush;
+                return new ChartTooltipData(
+                    pt.Date,
+                    [
+                        new ChartTooltipRow(blueBrush, "Cost Basis", CurrencyFormatter.FormatCents(pt.CostBasisCents, currency, false, privacy), blueBrush),
+                        new ChartTooltipRow(glBrush, "Gain/Loss", CurrencyFormatter.FormatCents(gainLoss, currency, false, privacy), glBrush)
+                    ],
+                    "Total",
+                    CurrencyFormatter.FormatCents(pt.TotalValueCents, currency, false, privacy),
+                    LineMarkers:
+                    [
+                        new ChartHoverMarker(totalVals[idx], greenBrush),
+                        new ChartHoverMarker(costBasisVals[idx], blueBrush)
+                    ]);
+            };
+            return;
+        }
+
+        // Monthly line + area fallback / selection
         var yearMonths = perf.Checkpoints.Select(c => c.YearMonth).ToList();
-        var groups = ChartTickCalculator.ComputeYearGroups(yearMonths);
+        var mGroups = ChartTickCalculator.ComputeYearGroups(yearMonths);
 
-        var costBasisVals = perf.Checkpoints.Select(c => Math.Max(0.0, c.CostBasisCents / 100.0)).ToArray();
-        var posGainVals = perf.Checkpoints.Select(c => c.GainLossCents > 0 ? c.GainLossCents / 100.0 : 0.0).ToArray();
-        var negLossVals = perf.Checkpoints.Select(c => c.GainLossCents < 0 ? Math.Abs(c.GainLossCents) / 100.0 : 0.0).ToArray();
+        var mTotalVals = perf.Checkpoints.Select(c => Math.Max(0.0, c.TotalValueCents / 100.0)).ToArray();
+        var mCostBasisVals = perf.Checkpoints.Select(c => Math.Max(0.0, c.CostBasisCents / 100.0)).ToArray();
 
-        double maxBarTotal = 0;
+        double mMaxVal = 0;
         for (int i = 0; i < perf.Checkpoints.Count; i++)
         {
-            double s = costBasisVals[i] + posGainVals[i] + negLossVals[i];
-            if (s > maxBarTotal) maxBarTotal = s;
+            if (mTotalVals[i] > mMaxVal) mMaxVal = mTotalVals[i];
+            if (mCostBasisVals[i] > mMaxVal) mMaxVal = mCostBasisVals[i];
         }
 
         ValueSeries =
         [
-            new StackedColumnSeries<double>
+            new LineSeries<double>
+            {
+                Name = "Portfolio Value",
+                Values = mTotalVals,
+                Stroke = new SolidColorPaint(ChartHelpers.ParseSkColor("#2D8E50"), 2),
+                Fill = new SolidColorPaint(new SKColor(45, 142, 80, 46)),
+                GeometrySize = 0,
+                GeometryFill = null,
+                GeometryStroke = null,
+                IsHoverable = false,
+                LineSmoothness = 0.25,
+                ZIndex = 2
+            },
+            new LineSeries<double>
             {
                 Name = "Cost Basis",
-                Values = costBasisVals,
-                Fill = new SolidColorPaint(ChartHelpers.ParseSkColor("#1791E8")),
-                Padding = 1.5,
-                MaxBarWidth = 9,
-                IsHoverable = false
-            },
-            new StackedColumnSeries<double>
-            {
-                Name = "Gain",
-                Values = posGainVals,
-                Fill = new SolidColorPaint(ChartHelpers.ParseSkColor("#2D8E50")),
-                Padding = 1.5,
-                MaxBarWidth = 9,
-                IsHoverable = false
-            },
-            new StackedColumnSeries<double>
-            {
-                Name = "Loss",
-                Values = negLossVals,
-                Fill = new SolidColorPaint(ChartHelpers.ParseSkColor("#E03131")),
-                Padding = 1.5,
-                MaxBarWidth = 9,
-                IsHoverable = false
+                Values = mCostBasisVals,
+                Stroke = new SolidColorPaint(ChartHelpers.ParseSkColor("#1791E8"), 1.8f),
+                Fill = new SolidColorPaint(new SKColor(23, 145, 232, 56)),
+                GeometrySize = 0,
+                GeometryFill = null,
+                GeometryStroke = null,
+                IsHoverable = false,
+                LineSmoothness = 0.25,
+                ZIndex = 3
             }
         ];
-        ValueXAxes = ChartHelpers.BuildMonthlyDualXAxes(yearMonths, isLineChart: false);
-        var (valYAxes, valMinY) = ChartHelpers.BuildCurrencyYAxis(currency, privacy, maxBarTotal);
-        ValueYAxes = valYAxes;
+        ValueXAxes = ChartHelpers.BuildMonthlyDualXAxes(yearMonths, isLineChart: true);
+        var (mValYAxes, mValMinY) = ChartHelpers.BuildCurrencyYAxis(currency, privacy, mMaxVal);
+        ValueYAxes = mValYAxes;
         ValueSections = ChartHelpers.BuildYearBandSections(
-            groups,
-            minX: -0.5,
-            maxX: Math.Max(0.5, yearMonths.Count - 0.5),
-            minY: valMinY).ToArray();
+            mGroups,
+            minX: 0,
+            maxX: Math.Max(1, yearMonths.Count - 1),
+            minY: mValMinY).ToArray();
 
         ValueTooltipProvider = idx =>
         {
@@ -708,7 +798,12 @@ public sealed partial class PortfolioViewModel : ViewModelBase
                     new ChartTooltipRow(glBrush, "Gain/Loss", CurrencyFormatter.FormatCents(cp.GainLossCents, currency, false, privacy), glBrush)
                 ],
                 "Total",
-                CurrencyFormatter.FormatCents(cp.TotalValueCents, currency, false, privacy));
+                CurrencyFormatter.FormatCents(cp.TotalValueCents, currency, false, privacy),
+                LineMarkers:
+                [
+                    new ChartHoverMarker(mTotalVals[idx], greenBrush),
+                    new ChartHoverMarker(mCostBasisVals[idx], blueBrush)
+                ]);
         };
     }
 

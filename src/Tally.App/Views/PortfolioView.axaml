@@ -117,16 +117,17 @@
                                      ChartHeight="175" />
       </StackPanel>
 
-      <!-- Chart 3: Portfolio Value Over Time -->
+      <!-- Chart 3: Portfolio Value Over Time (Line + Area) -->
       <StackPanel Spacing="10">
         <TextBlock Text="Portfolio Value Over Time" Classes="section-title" />
         <controls:CartesianChartCard Series="{Binding ValueSeries}"
                                      XAxes="{Binding ValueXAxes}"
                                      YAxes="{Binding ValueYAxes}"
                                      Sections="{Binding ValueSections}"
-                                     HoverStyle="BarHighlight"
+                                     LegendItems="{Binding ValueLegendItems}"
+                                     HoverStyle="LineCrosshair"
                                      TooltipProvider="{Binding ValueTooltipProvider}"
-                                     ChartHeight="250" />
+                                     ChartHeight="260" />
       </StackPanel>
 
       <!-- Yearly Summary Table -->

@@ -198,19 +198,22 @@ public static class ChartHelpers
     {
         double clampedMin = Math.Min(-2.0, minDrawdownPct);
         var (minY, _, step) = ComputeNiceBounds(clampedMin, 0.0, 3);
+        // Add small headroom above 0% (~6% of range) so the 0% stroke is never clipped at the top plot edge,
+        // while suppressing any positive tick labels above 0%.
+        double headroom = Math.Max(0.2, Math.Abs(minY) * 0.06);
         var axis = new Axis
         {
             MinLimit = minY,
-            MaxLimit = 0.0,
+            MaxLimit = headroom,
             MinStep = step,
             ForceStepToMin = true,
             TextSize = 12.5,
             LabelsPaint = MutedLabelPaint,
             SeparatorsPaint = DashedGridPaint,
-            ZeroPaint = AxisSpinePaint,
+            ZeroPaint = ZeroLinePaint,
             TicksPaint = AxisSpinePaint,
             Padding = new Padding(0, 0, 6, 0),
-            Labeler = value => $"{value:0}%"
+            Labeler = value => value <= 1e-6 ? $"{value:0}%" : string.Empty
         };
         return ([axis], minY);
     }
