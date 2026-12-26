@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Tally.App.ViewModels"
+             xmlns:controls="using:Tally.App.Controls"
              x:Class="Tally.App.Views.PivotTableView"
              x:DataType="vm:PivotTableViewModel">
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
@@ -9,23 +10,22 @@
 
       <!-- Yearly Summary -->
       <StackPanel Spacing="10">
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Text="Yearly Summary" Classes="section-title" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Content="{Binding YearlySortLabel}" Classes="subtle" Command="{Binding ToggleYearlySortCommand}" />
-        </Grid>
+        <TextBlock Text="Yearly Summary" Classes="section-title" />
 
         <Border Classes="card" Padding="0" ClipToBounds="True">
           <DataGrid ItemsSource="{Binding YearlyRows}"
                     IsReadOnly="True"
                     AutoGenerateColumns="False"
                     FrozenColumnCount="1"
-                    CanUserSortColumns="False"
+                    CanUserSortColumns="True"
                     CanUserResizeColumns="True"
+                    controls:DataGridSortHelper.DefaultSortMember="Year"
+                    controls:DataGridSortHelper.DefaultSortDirection="Descending"
                     MaxHeight="380"
                     BorderThickness="0">
             <DataGrid.Columns>
-              <DataGridTextColumn Header="Year" Binding="{Binding Year}" Width="90" />
-              <DataGridTemplateColumn Width="*">
+              <DataGridTextColumn Header="Year" Binding="{Binding Year}" SortMemberPath="Year" Width="90" />
+              <DataGridTemplateColumn SortMemberPath="IncomeCents" Width="*">
                 <DataGridTemplateColumn.Header>
                   <TextBlock Text="Income" HorizontalAlignment="Right" />
                 </DataGridTemplateColumn.Header>
@@ -35,7 +35,7 @@
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Width="*">
+              <DataGridTemplateColumn SortMemberPath="FixedCents" Width="*">
                 <DataGridTemplateColumn.Header>
                   <TextBlock Text="Fixed" HorizontalAlignment="Right" />
                 </DataGridTemplateColumn.Header>
@@ -45,7 +45,7 @@
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Width="*">
+              <DataGridTemplateColumn SortMemberPath="CyclicalCents" Width="*">
                 <DataGridTemplateColumn.Header>
                   <TextBlock Text="Cyclical" HorizontalAlignment="Right" />
                 </DataGridTemplateColumn.Header>
@@ -55,7 +55,7 @@
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Width="*">
+              <DataGridTemplateColumn SortMemberPath="IrregularCents" Width="*">
                 <DataGridTemplateColumn.Header>
                   <TextBlock Text="Irregular" HorizontalAlignment="Right" />
                 </DataGridTemplateColumn.Header>
@@ -65,7 +65,7 @@
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Width="*">
+              <DataGridTemplateColumn SortMemberPath="TotalCents" Width="*">
                 <DataGridTemplateColumn.Header>
                   <TextBlock Text="Total" HorizontalAlignment="Right" />
                 </DataGridTemplateColumn.Header>
@@ -75,7 +75,7 @@
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Width="*">
+              <DataGridTemplateColumn SortMemberPath="MonthlyAvgExpensesCents" Width="*">
                 <DataGridTemplateColumn.Header>
                   <TextBlock Text="Expenses/m" HorizontalAlignment="Right" />
                 </DataGridTemplateColumn.Header>
@@ -85,7 +85,7 @@
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Width="90">
+              <DataGridTemplateColumn SortMemberPath="SavingsRatePercent" Width="90">
                 <DataGridTemplateColumn.Header>
                   <TextBlock Text="SR" HorizontalAlignment="Right" />
                 </DataGridTemplateColumn.Header>
@@ -102,29 +102,28 @@
 
       <!-- Monthly Breakdown -->
       <StackPanel Spacing="10">
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Text="Monthly Breakdown" Classes="section-title" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Content="{Binding MonthlySortLabel}" Classes="subtle" Command="{Binding ToggleMonthlySortCommand}" />
-        </Grid>
+        <TextBlock Text="Monthly Breakdown" Classes="section-title" />
 
         <Border Classes="card" Padding="0" ClipToBounds="True">
           <DataGrid ItemsSource="{Binding MonthlyRows}"
                     IsReadOnly="True"
                     AutoGenerateColumns="False"
                     FrozenColumnCount="1"
-                    CanUserSortColumns="False"
+                    CanUserSortColumns="True"
                     CanUserResizeColumns="True"
+                    controls:DataGridSortHelper.DefaultSortMember="Month"
+                    controls:DataGridSortHelper.DefaultSortDirection="Descending"
                     Height="440"
                     BorderThickness="0">
             <DataGrid.Columns>
-              <DataGridTemplateColumn Header="Month" Width="110">
+              <DataGridTemplateColumn Header="Month" SortMemberPath="Month" Width="110">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:MonthlyPivotRowViewModel">
                     <TextBlock Text="{Binding Month}" Classes="mono" VerticalAlignment="Center" />
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Width="*">
+              <DataGridTemplateColumn SortMemberPath="IncomeCents" Width="*">
                 <DataGridTemplateColumn.Header>
                   <TextBlock Text="Income" HorizontalAlignment="Right" />
                 </DataGridTemplateColumn.Header>
@@ -134,7 +133,7 @@
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Width="*">
+              <DataGridTemplateColumn SortMemberPath="FixedCents" Width="*">
                 <DataGridTemplateColumn.Header>
                   <TextBlock Text="Fixed" HorizontalAlignment="Right" />
                 </DataGridTemplateColumn.Header>
@@ -144,7 +143,7 @@
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Width="*">
+              <DataGridTemplateColumn SortMemberPath="CyclicalCents" Width="*">
                 <DataGridTemplateColumn.Header>
                   <TextBlock Text="Cyclical" HorizontalAlignment="Right" />
                 </DataGridTemplateColumn.Header>
@@ -154,7 +153,7 @@
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Width="*">
+              <DataGridTemplateColumn SortMemberPath="IrregularCents" Width="*">
                 <DataGridTemplateColumn.Header>
                   <TextBlock Text="Irregular" HorizontalAlignment="Right" />
                 </DataGridTemplateColumn.Header>
@@ -164,7 +163,7 @@
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Width="*">
+              <DataGridTemplateColumn SortMemberPath="TotalCents" Width="*">
                 <DataGridTemplateColumn.Header>
                   <TextBlock Text="Total" HorizontalAlignment="Right" />
                 </DataGridTemplateColumn.Header>

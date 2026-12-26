@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Tally.App.ViewModels"
              xmlns:models="using:Tally.Core.Models"
+             xmlns:controls="using:Tally.App.Controls"
              x:Class="Tally.App.Views.TransactionsView"
              x:DataType="vm:TransactionsViewModel">
 
@@ -114,9 +115,11 @@
                 AutoGenerateColumns="False"
                 CanUserSortColumns="True"
                 CanUserResizeColumns="True"
+                controls:DataGridSortHelper.DefaultSortMember="Date"
+                controls:DataGridSortHelper.DefaultSortDirection="Descending"
                 BorderThickness="0">
         <DataGrid.Columns>
-          <DataGridTemplateColumn Header="" Width="48">
+          <DataGridTemplateColumn Header="" Width="48" CanUserSort="False">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate x:DataType="vm:TransactionRowViewModel">
                 <CheckBox IsChecked="{Binding IsChecked}" HorizontalAlignment="Center" MinWidth="0" Padding="0" />
@@ -156,10 +159,10 @@
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
-          <DataGridTextColumn Header="Account" Binding="{Binding AccountName}" IsReadOnly="True" Width="145" />
-          <DataGridTextColumn Header="Category" Binding="{Binding CategoryName}" IsReadOnly="True" Width="145" />
-          <DataGridTextColumn Header="Transfer To" Binding="{Binding TransferAccountName}" IsReadOnly="True" Width="150" />
-          <DataGridTemplateColumn Header="Actions" Width="155">
+          <DataGridTextColumn Header="Account" Binding="{Binding AccountName}" SortMemberPath="AccountName" IsReadOnly="True" Width="145" />
+          <DataGridTextColumn Header="Category" Binding="{Binding CategoryName}" SortMemberPath="CategoryName" IsReadOnly="True" Width="145" />
+          <DataGridTextColumn Header="Transfer To" Binding="{Binding TransferAccountName}" SortMemberPath="TransferAccountName" IsReadOnly="True" Width="150" />
+          <DataGridTemplateColumn Header="Actions" Width="155" CanUserSort="False">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate x:DataType="vm:TransactionRowViewModel">
                 <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">

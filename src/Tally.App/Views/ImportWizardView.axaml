@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Tally.App.ViewModels"
+             xmlns:controls="using:Tally.App.Controls"
              x:Class="Tally.App.Views.ImportWizardView"
              x:DataType="vm:ImportWizardViewModel">
   <DockPanel Margin="28,24">
@@ -119,18 +120,21 @@
         <DataGrid ItemsSource="{Binding PreviewRows}"
                   IsReadOnly="True"
                   AutoGenerateColumns="False"
+                  CanUserSortColumns="True"
                   CanUserResizeColumns="True"
+                  controls:DataGridSortHelper.DefaultSortMember="RowNumber"
+                  controls:DataGridSortHelper.DefaultSortDirection="Ascending"
                   BorderThickness="0">
           <DataGrid.Columns>
-            <DataGridTextColumn Header="#" Binding="{Binding RowNumber}" Width="55" />
-            <DataGridTemplateColumn Header="Date" Width="120">
+            <DataGridTextColumn Header="#" Binding="{Binding RowNumber}" SortMemberPath="RowNumber" Width="55" />
+            <DataGridTemplateColumn Header="Date" SortMemberPath="Date" Width="120">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate x:DataType="vm:ImportPreviewRowViewModel">
                   <TextBlock Text="{Binding Date}" Classes="mono" VerticalAlignment="Center" />
                 </DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-            <DataGridTemplateColumn Width="125">
+            <DataGridTemplateColumn SortMemberPath="AmountCents" Width="125">
               <DataGridTemplateColumn.Header>
                 <TextBlock Text="Amount" HorizontalAlignment="Right" />
               </DataGridTemplateColumn.Header>
@@ -140,8 +144,8 @@
                 </DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-            <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="2*" />
-            <DataGridTemplateColumn Header="Status" Width="160">
+            <DataGridTextColumn Header="Description" Binding="{Binding Description}" SortMemberPath="Description" Width="2*" />
+            <DataGridTemplateColumn Header="Status" SortMemberPath="Status" Width="160">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate x:DataType="vm:ImportPreviewRowViewModel">
                   <TextBlock Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />

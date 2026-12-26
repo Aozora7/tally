@@ -516,10 +516,11 @@
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="FontSize" Value="12" />
     <Setter Property="Padding" Value="12,10" />
-    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
       <ControlTemplate>
         <Border Name="HeaderBorder"
@@ -529,11 +530,11 @@
           <Grid ColumnDefinitions="*,Auto">
             <Grid Grid.Column="0"
                   Margin="{TemplateBinding Padding}"
-                  ColumnDefinitions="*,Auto">
+                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                  ColumnDefinitions="Auto,Auto">
               <ContentPresenter Grid.Column="0"
                                 Content="{TemplateBinding Content}"
                                 ContentTemplate="{TemplateBinding ContentTemplate}"
-                                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                 VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
               <Path Name="SortIcon"
                     Grid.Column="1"
@@ -543,8 +544,8 @@
                     VerticalAlignment="Center"
                     Stretch="Uniform"
                     Width="8"
-                    Height="8"
-                    Margin="6,0,0,0" />
+                    Height="5"
+                    Margin="5,1,0,0" />
             </Grid>
             <Rectangle Name="VerticalSeparator"
                        Grid.Column="1"
@@ -556,6 +557,13 @@
         </Border>
       </ControlTemplate>
     </Setter>
+  </Style>
+
+  <Style Selector="Border.table-total-row">
+    <Setter Property="Background" Value="{StaticResource ElevatedBgBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Padding" Value="0,9" />
   </Style>
 
   <Style Selector="DataGridColumnHeader:pointerover /template/ Border#HeaderBorder">

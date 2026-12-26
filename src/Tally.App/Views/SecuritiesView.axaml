@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Tally.App.ViewModels"
+             xmlns:controls="using:Tally.App.Controls"
              x:Class="Tally.App.Views.SecuritiesView"
              x:DataType="vm:SecuritiesViewModel">
   <DockPanel Margin="28,24">
@@ -30,13 +31,16 @@
       <DataGrid ItemsSource="{Binding Rows}"
                 IsReadOnly="True"
                 AutoGenerateColumns="False"
+                CanUserSortColumns="True"
                 CanUserResizeColumns="True"
+                controls:DataGridSortHelper.DefaultSortMember="Ticker"
+                controls:DataGridSortHelper.DefaultSortDirection="Ascending"
                 BorderThickness="0">
         <DataGrid.Columns>
-          <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" Width="140" />
-          <DataGridTextColumn Header="ISIN" Binding="{Binding Isin}" Width="160" />
-          <DataGridTextColumn Header="Label" Binding="{Binding Label}" Width="2*" />
-          <DataGridTemplateColumn Width="96">
+          <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" SortMemberPath="Ticker" Width="140" />
+          <DataGridTextColumn Header="ISIN" Binding="{Binding Isin}" SortMemberPath="Isin" Width="160" />
+          <DataGridTextColumn Header="Label" Binding="{Binding Label}" SortMemberPath="Label" Width="2*" />
+          <DataGridTemplateColumn SortMemberPath="CachedMonthCount" Width="96">
             <DataGridTemplateColumn.Header>
               <TextBlock Text="Prices" HorizontalAlignment="Right" />
             </DataGridTemplateColumn.Header>
@@ -46,7 +50,7 @@
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
-          <DataGridTemplateColumn Header="Actions" Width="260">
+          <DataGridTemplateColumn Header="Actions" Width="260" CanUserSort="False">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate x:DataType="vm:SecurityRowViewModel">
                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">

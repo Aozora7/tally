@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Tally.App.ViewModels"
+             xmlns:controls="using:Tally.App.Controls"
              x:Class="Tally.App.Views.AllocationView"
              x:DataType="vm:AllocationViewModel">
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
@@ -47,75 +48,90 @@
       <StackPanel Spacing="10">
         <TextBlock Text="Current vs Target Allocation" Classes="section-title" />
         <Border Classes="card" Padding="0" ClipToBounds="True">
-          <DataGrid ItemsSource="{Binding AllocationRows}"
-                    IsReadOnly="True"
-                    AutoGenerateColumns="False"
-                    CanUserSortColumns="False"
-                    BorderThickness="0">
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" Width="*" />
-              <DataGridTemplateColumn Width="*">
-                <DataGridTemplateColumn.Header>
-                  <TextBlock Text="Current Value" HorizontalAlignment="Right" />
-                </DataGridTemplateColumn.Header>
-                <DataGridTemplateColumn.CellTemplate>
-                  <DataTemplate x:DataType="vm:AllocationRowViewModel">
-                    <TextBlock Text="{Binding CurrentValueDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                  </DataTemplate>
-                </DataGridTemplateColumn.CellTemplate>
-              </DataGridTemplateColumn>
-              <DataGridTemplateColumn Width="110">
-                <DataGridTemplateColumn.Header>
-                  <TextBlock Text="Current %" HorizontalAlignment="Right" />
-                </DataGridTemplateColumn.Header>
-                <DataGridTemplateColumn.CellTemplate>
-                  <DataTemplate x:DataType="vm:AllocationRowViewModel">
-                    <TextBlock Text="{Binding CurrentPctDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                  </DataTemplate>
-                </DataGridTemplateColumn.CellTemplate>
-              </DataGridTemplateColumn>
-              <DataGridTemplateColumn Width="110">
-                <DataGridTemplateColumn.Header>
-                  <TextBlock Text="Target %" HorizontalAlignment="Right" />
-                </DataGridTemplateColumn.Header>
-                <DataGridTemplateColumn.CellTemplate>
-                  <DataTemplate x:DataType="vm:AllocationRowViewModel">
-                    <TextBlock Text="{Binding TargetPctDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                  </DataTemplate>
-                </DataGridTemplateColumn.CellTemplate>
-              </DataGridTemplateColumn>
-              <DataGridTemplateColumn Width="110">
-                <DataGridTemplateColumn.Header>
-                  <TextBlock Text="Deviation" HorizontalAlignment="Right" />
-                </DataGridTemplateColumn.Header>
-                <DataGridTemplateColumn.CellTemplate>
-                  <DataTemplate x:DataType="vm:AllocationRowViewModel">
-                    <TextBlock Text="{Binding DeviationPctDisplay}" Foreground="{Binding DeviationPctBrush}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                  </DataTemplate>
-                </DataGridTemplateColumn.CellTemplate>
-              </DataGridTemplateColumn>
-              <DataGridTemplateColumn Width="*">
-                <DataGridTemplateColumn.Header>
-                  <TextBlock Text="Target Value" HorizontalAlignment="Right" />
-                </DataGridTemplateColumn.Header>
-                <DataGridTemplateColumn.CellTemplate>
-                  <DataTemplate x:DataType="vm:AllocationRowViewModel">
-                    <TextBlock Text="{Binding TargetValueDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                  </DataTemplate>
-                </DataGridTemplateColumn.CellTemplate>
-              </DataGridTemplateColumn>
-              <DataGridTemplateColumn Width="*">
-                <DataGridTemplateColumn.Header>
-                  <TextBlock Text="Deviation Value" HorizontalAlignment="Right" />
-                </DataGridTemplateColumn.Header>
-                <DataGridTemplateColumn.CellTemplate>
-                  <DataTemplate x:DataType="vm:AllocationRowViewModel">
-                    <TextBlock Text="{Binding DeviationValueDisplay}" Foreground="{Binding DeviationValueBrush}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                  </DataTemplate>
-                </DataGridTemplateColumn.CellTemplate>
-              </DataGridTemplateColumn>
-            </DataGrid.Columns>
-          </DataGrid>
+          <StackPanel>
+            <DataGrid ItemsSource="{Binding AllocationRows}"
+                      IsReadOnly="True"
+                      AutoGenerateColumns="False"
+                      CanUserSortColumns="True"
+                      controls:DataGridSortHelper.DefaultSortMember="Ticker"
+                      controls:DataGridSortHelper.DefaultSortDirection="Ascending"
+                      BorderThickness="0">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" SortMemberPath="Ticker" Width="*" />
+                <DataGridTemplateColumn SortMemberPath="CurrentValueCents" Width="*">
+                  <DataGridTemplateColumn.Header>
+                    <TextBlock Text="Current Value" HorizontalAlignment="Right" />
+                  </DataGridTemplateColumn.Header>
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:AllocationRowViewModel">
+                      <TextBlock Text="{Binding CurrentValueDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn SortMemberPath="CurrentPct" Width="110">
+                  <DataGridTemplateColumn.Header>
+                    <TextBlock Text="Current %" HorizontalAlignment="Right" />
+                  </DataGridTemplateColumn.Header>
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:AllocationRowViewModel">
+                      <TextBlock Text="{Binding CurrentPctDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn SortMemberPath="TargetPct" Width="110">
+                  <DataGridTemplateColumn.Header>
+                    <TextBlock Text="Target %" HorizontalAlignment="Right" />
+                  </DataGridTemplateColumn.Header>
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:AllocationRowViewModel">
+                      <TextBlock Text="{Binding TargetPctDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn SortMemberPath="DeviationPct" Width="110">
+                  <DataGridTemplateColumn.Header>
+                    <TextBlock Text="Deviation" HorizontalAlignment="Right" />
+                  </DataGridTemplateColumn.Header>
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:AllocationRowViewModel">
+                      <TextBlock Text="{Binding DeviationPctDisplay}" Foreground="{Binding DeviationPctBrush}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn SortMemberPath="TargetValueCents" Width="*">
+                  <DataGridTemplateColumn.Header>
+                    <TextBlock Text="Target Value" HorizontalAlignment="Right" />
+                  </DataGridTemplateColumn.Header>
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:AllocationRowViewModel">
+                      <TextBlock Text="{Binding TargetValueDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn SortMemberPath="DeviationValueCents" Width="*">
+                  <DataGridTemplateColumn.Header>
+                    <TextBlock Text="Deviation Value" HorizontalAlignment="Right" />
+                  </DataGridTemplateColumn.Header>
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:AllocationRowViewModel">
+                      <TextBlock Text="{Binding DeviationValueDisplay}" Foreground="{Binding DeviationValueBrush}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+              </DataGrid.Columns>
+            </DataGrid>
+
+            <!-- Pinned Total Row -->
+            <Border Classes="table-total-row" IsVisible="{Binding HasAllocationTotal}">
+              <Grid ColumnDefinitions="*,*,110,110,110,*,*">
+                <TextBlock Grid.Column="0" Text="{Binding AllocationTotal.Ticker}" FontWeight="SemiBold" FontSize="13" Margin="12,0" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding AllocationTotal.CurrentValueDisplay}" Classes="mono" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Right" Margin="12,0" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2" Text="{Binding AllocationTotal.CurrentPctDisplay}" Classes="mono" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Right" Margin="12,0" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="3" Text="{Binding AllocationTotal.TargetPctDisplay}" Classes="mono" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Right" Margin="12,0" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="5" Text="{Binding AllocationTotal.TargetValueDisplay}" Classes="mono" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Right" Margin="12,0" VerticalAlignment="Center" />
+              </Grid>
+            </Border>
+          </StackPanel>
         </Border>
       </StackPanel>
 
@@ -147,11 +163,13 @@
                 <DataGrid ItemsSource="{Binding RebalancePreviewRows}"
                           IsReadOnly="True"
                           AutoGenerateColumns="False"
-                          CanUserSortColumns="False"
+                          CanUserSortColumns="True"
+                          controls:DataGridSortHelper.DefaultSortMember="Ticker"
+                          controls:DataGridSortHelper.DefaultSortDirection="Ascending"
                           BorderThickness="0">
                   <DataGrid.Columns>
-                    <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" Width="*" />
-                    <DataGridTemplateColumn Width="*">
+                    <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" SortMemberPath="Ticker" Width="*" />
+                    <DataGridTemplateColumn SortMemberPath="NewValueCents" Width="*">
                       <DataGridTemplateColumn.Header>
                         <TextBlock Text="New Value" HorizontalAlignment="Right" />
                       </DataGridTemplateColumn.Header>
@@ -161,7 +179,7 @@
                         </DataTemplate>
                       </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="110">
+                    <DataGridTemplateColumn SortMemberPath="NewPct" Width="110">
                       <DataGridTemplateColumn.Header>
                         <TextBlock Text="New %" HorizontalAlignment="Right" />
                       </DataGridTemplateColumn.Header>
@@ -171,7 +189,7 @@
                         </DataTemplate>
                       </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="110">
+                    <DataGridTemplateColumn SortMemberPath="TargetPct" Width="110">
                       <DataGridTemplateColumn.Header>
                         <TextBlock Text="Target %" HorizontalAlignment="Right" />
                       </DataGridTemplateColumn.Header>
@@ -181,7 +199,7 @@
                         </DataTemplate>
                       </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="120">
+                    <DataGridTemplateColumn SortMemberPath="Deviation" Width="120">
                       <DataGridTemplateColumn.Header>
                         <TextBlock Text="Resulting Dev" HorizontalAlignment="Right" />
                       </DataGridTemplateColumn.Header>

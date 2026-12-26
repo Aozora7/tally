@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Tally.App.ViewModels.Modals"
         xmlns:models="using:Tally.Core.Models"
+        xmlns:controls="using:Tally.App.Controls"
         x:Class="Tally.App.Views.Modals.RulePreviewModal"
         x:DataType="vm:RulePreviewViewModel"
         Title="Apply Rules Preview"
@@ -68,17 +69,20 @@
         <DataGrid ItemsSource="{Binding DiffRows}"
                   IsReadOnly="True"
                   AutoGenerateColumns="False"
+                  CanUserSortColumns="True"
                   CanUserResizeColumns="True"
+                  controls:DataGridSortHelper.DefaultSortMember="Date"
+                  controls:DataGridSortHelper.DefaultSortDirection="Descending"
                   BorderThickness="0">
           <DataGrid.Columns>
-            <DataGridTemplateColumn Header="Date" Width="115">
+            <DataGridTemplateColumn Header="Date" SortMemberPath="Date" Width="115">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate x:DataType="vm:RuleDiffRowViewModel">
                   <TextBlock Text="{Binding Date}" Classes="mono" VerticalAlignment="Center" />
                 </DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-            <DataGridTemplateColumn Width="115">
+            <DataGridTemplateColumn SortMemberPath="AmountCents" Width="115">
               <DataGridTemplateColumn.Header>
                 <TextBlock Text="Amount" HorizontalAlignment="Right" />
               </DataGridTemplateColumn.Header>
@@ -92,9 +96,9 @@
                 </DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-            <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="2*" />
-            <DataGridTextColumn Header="Rule" Binding="{Binding RuleName}" Width="1.2*" />
-            <DataGridTemplateColumn Header="Change" Width="1.6*">
+            <DataGridTextColumn Header="Description" Binding="{Binding Description}" SortMemberPath="Description" Width="2*" />
+            <DataGridTextColumn Header="Rule" Binding="{Binding RuleName}" SortMemberPath="RuleName" Width="1.2*" />
+            <DataGridTemplateColumn Header="Change" SortMemberPath="ChangeSummary" Width="1.6*">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate x:DataType="vm:RuleDiffRowViewModel">
                   <TextBlock Text="{Binding ChangeSummary}"

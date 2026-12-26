@@ -26,6 +26,12 @@ public sealed partial class AllocationRuleLineViewModel : ObservableObject
 public sealed class AllocationRowViewModel
 {
     public string Ticker { get; }
+    public long CurrentValueCents { get; }
+    public double CurrentPct { get; }
+    public double TargetPct { get; }
+    public double DeviationPct { get; }
+    public long TargetValueCents { get; }
+    public long DeviationValueCents { get; }
     public string CurrentValueDisplay { get; }
     public string CurrentPctDisplay { get; }
     public string TargetPctDisplay { get; }
@@ -37,6 +43,12 @@ public sealed class AllocationRowViewModel
 
     public AllocationRowViewModel(
         string ticker,
+        long currentValueCents,
+        double currentPct,
+        double targetPct,
+        double deviationPct,
+        long targetValueCents,
+        long deviationValueCents,
         string currentValueDisplay,
         string currentPctDisplay,
         string targetPctDisplay,
@@ -47,6 +59,12 @@ public sealed class AllocationRowViewModel
         IBrush deviationValueBrush)
     {
         Ticker = ticker;
+        CurrentValueCents = currentValueCents;
+        CurrentPct = currentPct;
+        TargetPct = targetPct;
+        DeviationPct = deviationPct;
+        TargetValueCents = targetValueCents;
+        DeviationValueCents = deviationValueCents;
         CurrentValueDisplay = currentValueDisplay;
         CurrentPctDisplay = currentPctDisplay;
         TargetPctDisplay = targetPctDisplay;
@@ -61,6 +79,10 @@ public sealed class AllocationRowViewModel
 public sealed class RebalancePreviewRowViewModel
 {
     public string Ticker { get; }
+    public long NewValueCents { get; }
+    public double NewPct { get; }
+    public double TargetPct { get; }
+    public double Deviation { get; }
     public string NewValueDisplay { get; }
     public string NewPctDisplay { get; }
     public string TargetPctDisplay { get; }
@@ -70,6 +92,10 @@ public sealed class RebalancePreviewRowViewModel
     public RebalancePreviewRowViewModel(RebalanceDeviationRow row, string currency, bool privacyMode)
     {
         Ticker = row.Ticker;
+        NewValueCents = row.NewValueCents;
+        NewPct = row.NewPercent;
+        TargetPct = row.TargetPercent;
+        Deviation = row.Deviation;
         NewValueDisplay = CurrencyFormatter.FormatCents(row.NewValueCents, currency, false, privacyMode);
         NewPctDisplay = CurrencyFormatter.FormatPercent(row.NewPercent, signed: false, decimals: 2);
         TargetPctDisplay = CurrencyFormatter.FormatPercent(row.TargetPercent, signed: false, decimals: 2);
@@ -99,6 +125,11 @@ public sealed partial class AllocationViewModel : ViewModelBase
     [ObservableProperty] private bool _hasRecommendation;
     [ObservableProperty] private string _recommendationTitle = string.Empty;
     [ObservableProperty] private IBrush _recommendationBrush = new SolidColorBrush(Color.Parse("#2D8E50"));
+    [ObservableProperty] private AllocationRowViewModel? _allocationTotal;
+
+    public bool HasAllocationTotal => AllocationTotal is not null;
+
+    partial void OnAllocationTotalChanged(AllocationRowViewModel? value) => OnPropertyChanged(nameof(HasAllocationTotal));
 
     public AllocationViewModel(SecuritiesStore store, SettingsStore settings)
     {
@@ -209,6 +240,7 @@ public sealed partial class AllocationViewModel : ViewModelBase
             SolverError = RuleLines.Count > 0 ? solve.Error : null;
             _solvedTargets = new Dictionary<string, double>();
             AllocationRows.Clear();
+            AllocationTotal = null;
             RecomputeRebalance();
             return;
         }
@@ -230,6 +262,7 @@ public sealed partial class AllocationViewModel : ViewModelBase
         var expenseBrush = new SolidColorBrush(Color.Parse("#E05252"));
 
         AllocationRows.Clear();
+        AllocationTotal = null;
         foreach (var ticker in allTickers)
         {
             long curVal = holdingMap.TryGetValue(ticker, out var v) ? v : 0L;
@@ -247,6 +280,12 @@ public sealed partial class AllocationViewModel : ViewModelBase
 
             AllocationRows.Add(new AllocationRowViewModel(
                 ticker,
+                curVal,
+                curPct,
+                targetPct,
+                devPct,
+                targetVal,
+                devVal,
                 CurrencyFormatter.FormatCents(curVal, currency, false, privacy),
                 CurrencyFormatter.FormatPercent(curPct, signed: false, decimals: 2),
                 CurrencyFormatter.FormatPercent(targetPct, signed: false, decimals: 2),
@@ -259,8 +298,14 @@ public sealed partial class AllocationViewModel : ViewModelBase
 
         if (allTickers.Count > 0)
         {
-            AllocationRows.Add(new AllocationRowViewModel(
+            AllocationTotal = new AllocationRowViewModel(
                 "Total",
+                totalCurrent,
+                1.0,
+                1.0,
+                0.0,
+                totalCurrent,
+                0L,
                 CurrencyFormatter.FormatCents(totalCurrent, currency, false, privacy),
                 "100.00%",
                 "100.00%",
@@ -268,7 +313,7 @@ public sealed partial class AllocationViewModel : ViewModelBase
                 normalBrush,
                 CurrencyFormatter.FormatCents(totalCurrent, currency, false, privacy),
                 "",
-                normalBrush));
+                normalBrush);
         }
 
         RecomputeRebalance();

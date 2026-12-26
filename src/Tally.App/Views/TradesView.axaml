@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Tally.App.ViewModels"
              xmlns:models="using:Tally.Core.Models"
+             xmlns:controls="using:Tally.App.Controls"
              x:Class="Tally.App.Views.TradesView"
              x:DataType="vm:TradesViewModel">
   <DockPanel Margin="28,24">
@@ -57,17 +58,20 @@
       <DataGrid ItemsSource="{Binding Rows}"
                 IsReadOnly="True"
                 AutoGenerateColumns="False"
+                CanUserSortColumns="True"
                 CanUserResizeColumns="True"
+                controls:DataGridSortHelper.DefaultSortMember="Date"
+                controls:DataGridSortHelper.DefaultSortDirection="Descending"
                 BorderThickness="0">
         <DataGrid.Columns>
-          <DataGridTemplateColumn Header="Date" Width="120">
+          <DataGridTemplateColumn Header="Date" SortMemberPath="Date" Width="120">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate x:DataType="vm:TradeRowViewModel">
                 <TextBlock Text="{Binding Date}" Classes="mono" VerticalAlignment="Center" />
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
-          <DataGridTemplateColumn Header="Type" Width="80">
+          <DataGridTemplateColumn Header="Type" SortMemberPath="TypeLabel" Width="80">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate x:DataType="vm:TradeRowViewModel">
                 <Border Classes="badge" Background="{Binding TypeBg}" HorizontalAlignment="Left">
@@ -76,8 +80,8 @@
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
-          <DataGridTextColumn Header="Security" Binding="{Binding Ticker}" Width="*" />
-          <DataGridTemplateColumn Width="110">
+          <DataGridTextColumn Header="Security" Binding="{Binding Ticker}" SortMemberPath="Ticker" Width="*" />
+          <DataGridTemplateColumn SortMemberPath="Units" Width="110">
             <DataGridTemplateColumn.Header>
               <TextBlock Text="Units" HorizontalAlignment="Right" />
             </DataGridTemplateColumn.Header>
@@ -87,7 +91,7 @@
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
-          <DataGridTemplateColumn Width="130">
+          <DataGridTemplateColumn SortMemberPath="PricePerUnit" Width="130">
             <DataGridTemplateColumn.Header>
               <TextBlock Text="Price" HorizontalAlignment="Right" />
             </DataGridTemplateColumn.Header>
@@ -97,7 +101,7 @@
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
-          <DataGridTemplateColumn Width="105">
+          <DataGridTemplateColumn SortMemberPath="Fees" Width="105">
             <DataGridTemplateColumn.Header>
               <TextBlock Text="Fees" HorizontalAlignment="Right" />
             </DataGridTemplateColumn.Header>
@@ -107,7 +111,7 @@
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
-          <DataGridTemplateColumn Width="130">
+          <DataGridTemplateColumn SortMemberPath="TotalCents" Width="130">
             <DataGridTemplateColumn.Header>
               <TextBlock Text="Total" HorizontalAlignment="Right" />
             </DataGridTemplateColumn.Header>
@@ -117,7 +121,7 @@
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
-          <DataGridTemplateColumn Header="Actions" Width="115">
+          <DataGridTemplateColumn Header="Actions" Width="115" CanUserSort="False">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate x:DataType="vm:TradeRowViewModel">
                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">

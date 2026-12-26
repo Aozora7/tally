@@ -20,6 +20,7 @@ public sealed partial class SelectableRuleViewModel : ObservableObject
 public sealed class RuleDiffRowViewModel
 {
     public string Date { get; }
+    public long AmountCents { get; }
     public string Description { get; }
     public string AmountDisplay { get; }
     public IBrush AmountBrush { get; }
@@ -35,6 +36,7 @@ public sealed class RuleDiffRowViewModel
         bool privacyMode)
     {
         Date = item.Date;
+        AmountCents = item.Amount;
         Description = item.Description;
         AmountDisplay = CurrencyFormatter.FormatCents(item.Amount, currency, false, privacyMode);
         AmountBrush = item.Amount >= 0

@@ -9,6 +9,7 @@ public sealed class BackupFileRowViewModel
 {
     public DriveFileInfo File { get; }
     public string DateLabel { get; }
+    public long SizeBytes => File.Size;
     public string SizeDisplay { get; }
     public string ModifiedDisplay { get; }
 

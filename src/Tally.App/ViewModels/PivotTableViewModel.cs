@@ -16,6 +16,13 @@ public sealed class YearlyPivotRowViewModel
     private static readonly IBrush NeutralBrush = new SolidColorBrush(Color.Parse("#C1C2C5"));
 
     public string Year { get; }
+    public long IncomeCents { get; }
+    public long FixedCents { get; }
+    public long CyclicalCents { get; }
+    public long IrregularCents { get; }
+    public long TotalCents { get; }
+    public double MonthlyAvgExpensesCents { get; }
+    public double SavingsRatePercent { get; }
     public string Income { get; }
     public string Fixed { get; }
     public string Cyclical { get; }
@@ -29,6 +36,13 @@ public sealed class YearlyPivotRowViewModel
     public YearlyPivotRowViewModel(YearlyPivotRow row, string currency, bool privacyMode)
     {
         Year = row.Year;
+        IncomeCents = row.IncomeCents;
+        FixedCents = row.FixedCents;
+        CyclicalCents = row.CyclicalCents;
+        IrregularCents = row.IrregularCents;
+        TotalCents = row.TotalCents;
+        MonthlyAvgExpensesCents = row.MonthlyAvgExpensesCents;
+        SavingsRatePercent = row.SavingsRatePercent;
         Income = CurrencyFormatter.FormatCents(row.IncomeCents, currency, noCents: true, privacyMode: privacyMode);
         Fixed = CurrencyFormatter.FormatCents(row.FixedCents, currency, noCents: true, privacyMode: privacyMode);
         Cyclical = CurrencyFormatter.FormatCents(row.CyclicalCents, currency, noCents: true, privacyMode: privacyMode);
@@ -56,6 +70,11 @@ public sealed class MonthlyPivotRowViewModel
     private static readonly IBrush NeutralBrush = new SolidColorBrush(Color.Parse("#C1C2C5"));
 
     public string Month { get; }
+    public long IncomeCents { get; }
+    public long FixedCents { get; }
+    public long CyclicalCents { get; }
+    public long IrregularCents { get; }
+    public long TotalCents { get; }
     public string Income { get; }
     public string Fixed { get; }
     public string Cyclical { get; }
@@ -66,6 +85,11 @@ public sealed class MonthlyPivotRowViewModel
     public MonthlyPivotRowViewModel(MonthlyPivotRow row, string currency, bool privacyMode)
     {
         Month = row.YearMonth;
+        IncomeCents = row.IncomeCents;
+        FixedCents = row.FixedCents;
+        CyclicalCents = row.CyclicalCents;
+        IrregularCents = row.IrregularCents;
+        TotalCents = row.TotalCents;
         Income = CurrencyFormatter.FormatCents(row.IncomeCents, currency, noCents: true, privacyMode: privacyMode);
         Fixed = CurrencyFormatter.FormatCents(row.FixedCents, currency, noCents: true, privacyMode: privacyMode);
         Cyclical = CurrencyFormatter.FormatCents(row.CyclicalCents, currency, noCents: true, privacyMode: privacyMode);
@@ -83,12 +107,6 @@ public sealed partial class PivotTableViewModel : ViewModelBase
     public ObservableCollection<YearlyPivotRowViewModel> YearlyRows { get; } = [];
     public ObservableCollection<MonthlyPivotRowViewModel> MonthlyRows { get; } = [];
 
-    [ObservableProperty] private bool _yearlyDescending = true;
-    [ObservableProperty] private bool _monthlyDescending = true;
-
-    public string YearlySortLabel => YearlyDescending ? "Sort: Newest First ↓" : "Sort: Oldest First ↑";
-    public string MonthlySortLabel => MonthlyDescending ? "Sort: Newest First ↓" : "Sort: Oldest First ↑";
-
     public PivotTableViewModel(FinanceStore finance, SettingsStore settings)
     {
         _finance = finance;
@@ -100,22 +118,6 @@ public sealed partial class PivotTableViewModel : ViewModelBase
 
     public override void OnNavigatedTo() => Refresh();
 
-    [RelayCommand]
-    private void ToggleYearlySort()
-    {
-        YearlyDescending = !YearlyDescending;
-        OnPropertyChanged(nameof(YearlySortLabel));
-        Refresh();
-    }
-
-    [RelayCommand]
-    private void ToggleMonthlySort()
-    {
-        MonthlyDescending = !MonthlyDescending;
-        OnPropertyChanged(nameof(MonthlySortLabel));
-        Refresh();
-    }
-
     private void Refresh()
     {
         Dispatcher.UIThread.Post(() =>
@@ -124,14 +126,14 @@ public sealed partial class PivotTableViewModel : ViewModelBase
             var privacy = _settings.PrivacyMode;
 
             var yearly = PivotTableCalculator.ComputeYearlyPivotTable(_finance.Transactions, _finance.Categories);
-            if (YearlyDescending) yearly.Reverse();
+            yearly.Reverse();
 
             YearlyRows.Clear();
             foreach (var r in yearly)
                 YearlyRows.Add(new YearlyPivotRowViewModel(r, currency, privacy));
 
             var monthly = PivotTableCalculator.ComputeMonthlyPivotTable(_finance.Transactions, _finance.Categories);
-            if (MonthlyDescending) monthly.Reverse();
+            monthly.Reverse();
 
             MonthlyRows.Clear();
             foreach (var r in monthly)

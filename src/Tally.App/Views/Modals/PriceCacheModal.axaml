@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Tally.App.ViewModels.Modals"
+        xmlns:controls="using:Tally.App.Controls"
         x:Class="Tally.App.Views.Modals.PriceCacheModal"
         x:DataType="vm:PriceCacheViewModel"
         Title="{Binding Title}"
@@ -31,16 +32,19 @@
       <DataGrid ItemsSource="{Binding Rows}"
                 IsReadOnly="True"
                 AutoGenerateColumns="False"
+                CanUserSortColumns="True"
+                controls:DataGridSortHelper.DefaultSortMember="YearMonth"
+                controls:DataGridSortHelper.DefaultSortDirection="Descending"
                 BorderThickness="0">
         <DataGrid.Columns>
-          <DataGridTemplateColumn Header="Month" Width="110">
+          <DataGridTemplateColumn Header="Month" SortMemberPath="YearMonth" Width="110">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate x:DataType="vm:PriceCacheRowViewModel">
                 <TextBlock Text="{Binding YearMonth}" Classes="mono" VerticalAlignment="Center" />
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
-          <DataGridTemplateColumn Width="*">
+          <DataGridTemplateColumn SortMemberPath="Price" Width="*">
             <DataGridTemplateColumn.Header>
               <TextBlock Text="Price" HorizontalAlignment="Right" />
             </DataGridTemplateColumn.Header>
@@ -50,7 +54,7 @@
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
-          <DataGridTemplateColumn Header="Status" Width="110">
+          <DataGridTemplateColumn Header="Status" SortMemberPath="IsFinal" Width="110">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate x:DataType="vm:PriceCacheRowViewModel">
                 <Border Classes="badge badge-income" HorizontalAlignment="Left" IsVisible="{Binding IsFinal}">
@@ -59,7 +63,7 @@
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
-          <DataGridTemplateColumn Header="" Width="64">
+          <DataGridTemplateColumn Header="" Width="64" CanUserSort="False">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate x:DataType="vm:PriceCacheRowViewModel">
                 <Button Classes="icon-btn"

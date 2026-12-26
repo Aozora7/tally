@@ -33,6 +33,7 @@ public sealed class ImportPreviewRowViewModel
 {
     public int RowNumber { get; }
     public string Date { get; }
+    public long AmountCents { get; }
     public string AmountDisplay { get; }
     public IBrush AmountBrush { get; }
     public string Description { get; }
@@ -43,6 +44,7 @@ public sealed class ImportPreviewRowViewModel
     {
         RowNumber = row.RowNumber;
         Date = row.Date ?? "—";
+        AmountCents = row.AmountCents ?? 0L;
         AmountDisplay = row.AmountCents.HasValue
             ? CurrencyFormatter.FormatCents(row.AmountCents.Value, currency, false, privacyMode)
             : "—";

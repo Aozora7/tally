@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Tally.App.ViewModels"
              xmlns:models="using:Tally.Core.Models"
+             xmlns:controls="using:Tally.App.Controls"
              x:Class="Tally.App.Views.TriageView"
              x:DataType="vm:TriageViewModel"
              Focusable="True">
@@ -214,17 +215,20 @@
                     IsReadOnly="True"
                     AutoGenerateColumns="False"
                     SelectionMode="Single"
+                    CanUserSortColumns="True"
                     CanUserResizeColumns="True"
+                    controls:DataGridSortHelper.DefaultSortMember="Date"
+                    controls:DataGridSortHelper.DefaultSortDirection="Descending"
                     BorderThickness="0">
             <DataGrid.Columns>
-              <DataGridTemplateColumn Header="Date" Width="120">
+              <DataGridTemplateColumn Header="Date" SortMemberPath="Date" Width="120">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:TriageRowViewModel">
                     <TextBlock Text="{Binding Date}" Classes="mono" VerticalAlignment="Center" />
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Width="130">
+              <DataGridTemplateColumn SortMemberPath="AmountCents" Width="130">
                 <DataGridTemplateColumn.Header>
                   <TextBlock Text="Amount" HorizontalAlignment="Right" />
                 </DataGridTemplateColumn.Header>
@@ -238,7 +242,7 @@
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="*" />
+              <DataGridTextColumn Header="Description" Binding="{Binding Description}" SortMemberPath="Description" Width="*" />
             </DataGrid.Columns>
           </DataGrid>
         </Border>

@@ -21,6 +21,10 @@ public sealed class TradeRowViewModel
     public IBrush TypeBg { get; }
     public IBrush TypeFg { get; }
     public string Ticker { get; }
+    public long Units => Trade.Units;
+    public long PricePerUnit => Trade.PricePerUnit;
+    public long Fees => Trade.Fees;
+    public long TotalCents { get; }
     public string UnitsDisplay { get; }
     public string PriceDisplay { get; }
     public string FeesDisplay { get; }
@@ -34,6 +38,7 @@ public sealed class TradeRowViewModel
     {
         Trade = trade;
         Ticker = ticker;
+        TotalCents = SecuritiesMath.TxnTotalCents(trade);
         (TypeBg, TypeFg) = trade.Type == SecurityTransactionType.Buy
             ? (new SolidColorBrush(Color.Parse("#192E22")), new SolidColorBrush(Color.Parse("#52C478")))
             : (new SolidColorBrush(Color.Parse("#331B1B")), new SolidColorBrush(Color.Parse("#E06666")));
@@ -41,7 +46,7 @@ public sealed class TradeRowViewModel
         UnitsDisplay = SecuritiesMath.UnitsToDisplay(trade.Units, privacyMode);
         PriceDisplay = SecuritiesMath.PriceToDisplay(trade.PricePerUnit, currency);
         FeesDisplay = CurrencyFormatter.FormatDecimal(SecuritiesMath.FromScaledPrice(trade.Fees), currency, noCents: false);
-        TotalDisplay = CurrencyFormatter.FormatCents(SecuritiesMath.TxnTotalCents(trade), currency, noCents: false, privacyMode: privacyMode);
+        TotalDisplay = CurrencyFormatter.FormatCents(TotalCents, currency, noCents: false, privacyMode: privacyMode);
     }
 }
 

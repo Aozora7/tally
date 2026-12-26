@@ -74,66 +74,78 @@
 
       <!-- Yearly Summary Table -->
       <StackPanel Spacing="10">
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Text="Yearly Summary" Classes="section-title" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Content="{Binding YearlySummarySortLabel}" Classes="subtle" Command="{Binding ToggleYearlySummarySortCommand}" />
-        </Grid>
+        <TextBlock Text="Yearly Summary" Classes="section-title" />
         <Border Classes="card" Padding="0" ClipToBounds="True">
-          <DataGrid ItemsSource="{Binding YearlySummaryRows}"
-                    IsReadOnly="True"
-                    AutoGenerateColumns="False"
-                    CanUserSortColumns="False"
-                    BorderThickness="0">
-            <DataGrid.Columns>
-              <DataGridTemplateColumn Header="Year" Width="100">
-                <DataGridTemplateColumn.CellTemplate>
-                  <DataTemplate x:DataType="vm:YearlyPortfolioRowViewModel">
-                    <TextBlock Text="{Binding YearDisplay}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                  </DataTemplate>
-                </DataGridTemplateColumn.CellTemplate>
-              </DataGridTemplateColumn>
-              <DataGridTemplateColumn Width="*">
-                <DataGridTemplateColumn.Header>
-                  <TextBlock Text="Starting Value" HorizontalAlignment="Right" />
-                </DataGridTemplateColumn.Header>
-                <DataGridTemplateColumn.CellTemplate>
-                  <DataTemplate x:DataType="vm:YearlyPortfolioRowViewModel">
-                    <TextBlock Text="{Binding StartingValueDisplay}" Classes="mono" FontWeight="{Binding ValueFontWeight}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                  </DataTemplate>
-                </DataGridTemplateColumn.CellTemplate>
-              </DataGridTemplateColumn>
-              <DataGridTemplateColumn Width="*">
-                <DataGridTemplateColumn.Header>
-                  <TextBlock Text="Net Change" HorizontalAlignment="Right" />
-                </DataGridTemplateColumn.Header>
-                <DataGridTemplateColumn.CellTemplate>
-                  <DataTemplate x:DataType="vm:YearlyPortfolioRowViewModel">
-                    <TextBlock Text="{Binding NetChangeDisplay}" Foreground="{Binding NetChangeBrush}" Classes="mono" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                  </DataTemplate>
-                </DataGridTemplateColumn.CellTemplate>
-              </DataGridTemplateColumn>
-              <DataGridTemplateColumn Width="*">
-                <DataGridTemplateColumn.Header>
-                  <TextBlock Text="Contributions" HorizontalAlignment="Right" />
-                </DataGridTemplateColumn.Header>
-                <DataGridTemplateColumn.CellTemplate>
-                  <DataTemplate x:DataType="vm:YearlyPortfolioRowViewModel">
-                    <TextBlock Text="{Binding ContributionsDisplay}" Foreground="{Binding ContributionsBrush}" Classes="mono" FontWeight="{Binding ValueFontWeight}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                  </DataTemplate>
-                </DataGridTemplateColumn.CellTemplate>
-              </DataGridTemplateColumn>
-              <DataGridTemplateColumn Width="*">
-                <DataGridTemplateColumn.Header>
-                  <TextBlock Text="Gain" HorizontalAlignment="Right" />
-                </DataGridTemplateColumn.Header>
-                <DataGridTemplateColumn.CellTemplate>
-                  <DataTemplate x:DataType="vm:YearlyPortfolioRowViewModel">
-                    <TextBlock Text="{Binding GainDisplay}" Foreground="{Binding GainBrush}" Classes="mono" FontWeight="{Binding ValueFontWeight}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                  </DataTemplate>
-                </DataGridTemplateColumn.CellTemplate>
-              </DataGridTemplateColumn>
-            </DataGrid.Columns>
-          </DataGrid>
+          <StackPanel>
+            <DataGrid ItemsSource="{Binding YearlySummaryRows}"
+                      IsReadOnly="True"
+                      AutoGenerateColumns="False"
+                      CanUserSortColumns="True"
+                      controls:DataGridSortHelper.DefaultSortMember="Year"
+                      controls:DataGridSortHelper.DefaultSortDirection="Descending"
+                      BorderThickness="0">
+              <DataGrid.Columns>
+                <DataGridTemplateColumn Header="Year" SortMemberPath="Year" Width="100">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:YearlyPortfolioRowViewModel">
+                      <TextBlock Text="{Binding YearDisplay}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn SortMemberPath="StartingValueCents" Width="*">
+                  <DataGridTemplateColumn.Header>
+                    <TextBlock Text="Starting Value" HorizontalAlignment="Right" />
+                  </DataGridTemplateColumn.Header>
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:YearlyPortfolioRowViewModel">
+                      <TextBlock Text="{Binding StartingValueDisplay}" Classes="mono" FontWeight="{Binding ValueFontWeight}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn SortMemberPath="NetChangeCents" Width="*">
+                  <DataGridTemplateColumn.Header>
+                    <TextBlock Text="Net Change" HorizontalAlignment="Right" />
+                  </DataGridTemplateColumn.Header>
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:YearlyPortfolioRowViewModel">
+                      <TextBlock Text="{Binding NetChangeDisplay}" Foreground="{Binding NetChangeBrush}" Classes="mono" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn SortMemberPath="ContributionsCents" Width="*">
+                  <DataGridTemplateColumn.Header>
+                    <TextBlock Text="Contributions" HorizontalAlignment="Right" />
+                  </DataGridTemplateColumn.Header>
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:YearlyPortfolioRowViewModel">
+                      <TextBlock Text="{Binding ContributionsDisplay}" Foreground="{Binding ContributionsBrush}" Classes="mono" FontWeight="{Binding ValueFontWeight}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn SortMemberPath="GainCents" Width="*">
+                  <DataGridTemplateColumn.Header>
+                    <TextBlock Text="Gain" HorizontalAlignment="Right" />
+                  </DataGridTemplateColumn.Header>
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:YearlyPortfolioRowViewModel">
+                      <TextBlock Text="{Binding GainDisplay}" Foreground="{Binding GainBrush}" Classes="mono" FontWeight="{Binding ValueFontWeight}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+              </DataGrid.Columns>
+            </DataGrid>
+
+            <!-- Pinned Total Row -->
+            <Border Classes="table-total-row" IsVisible="{Binding HasYearlySummaryTotal}">
+              <Grid ColumnDefinitions="100,*,*,*,*">
+                <TextBlock Grid.Column="0" Text="{Binding YearlySummaryTotal.YearDisplay}" FontWeight="SemiBold" FontSize="13" Margin="12,0" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding YearlySummaryTotal.StartingValueDisplay}" Classes="mono" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Right" Margin="12,0" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2" Text="{Binding YearlySummaryTotal.NetChangeDisplay}" Foreground="{Binding YearlySummaryTotal.NetChangeBrush}" Classes="mono" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Right" Margin="12,0" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="3" Text="{Binding YearlySummaryTotal.ContributionsDisplay}" Foreground="{Binding YearlySummaryTotal.ContributionsBrush}" Classes="mono" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Right" Margin="12,0" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="4" Text="{Binding YearlySummaryTotal.GainDisplay}" Foreground="{Binding YearlySummaryTotal.GainBrush}" Classes="mono" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Right" Margin="12,0" VerticalAlignment="Center" />
+              </Grid>
+            </Border>
+          </StackPanel>
         </Border>
       </StackPanel>
 
@@ -141,55 +153,68 @@
       <StackPanel Spacing="10">
         <TextBlock Text="{Binding HoldingsHeader}" Classes="section-title" />
         <Border Classes="card" Padding="0" ClipToBounds="True">
-          <DataGrid ItemsSource="{Binding Holdings}"
-                    IsReadOnly="True"
-                    AutoGenerateColumns="False"
-                    CanUserSortColumns="False"
-                    BorderThickness="0">
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="Security" Binding="{Binding SecurityDisplay}" Width="2*" />
-              <DataGridTemplateColumn Width="110">
-                <DataGridTemplateColumn.Header>
-                  <TextBlock Text="% of Total" HorizontalAlignment="Right" />
-                </DataGridTemplateColumn.Header>
-                <DataGridTemplateColumn.CellTemplate>
-                  <DataTemplate x:DataType="vm:HoldingRowViewModel">
-                    <TextBlock Text="{Binding PercentDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                  </DataTemplate>
-                </DataGridTemplateColumn.CellTemplate>
-              </DataGridTemplateColumn>
-              <DataGridTemplateColumn Width="110">
-                <DataGridTemplateColumn.Header>
-                  <TextBlock Text="Units" HorizontalAlignment="Right" />
-                </DataGridTemplateColumn.Header>
-                <DataGridTemplateColumn.CellTemplate>
-                  <DataTemplate x:DataType="vm:HoldingRowViewModel">
-                    <TextBlock Text="{Binding UnitsDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                  </DataTemplate>
-                </DataGridTemplateColumn.CellTemplate>
-              </DataGridTemplateColumn>
-              <DataGridTemplateColumn Width="130">
-                <DataGridTemplateColumn.Header>
-                  <TextBlock Text="Price" HorizontalAlignment="Right" />
-                </DataGridTemplateColumn.Header>
-                <DataGridTemplateColumn.CellTemplate>
-                  <DataTemplate x:DataType="vm:HoldingRowViewModel">
-                    <TextBlock Text="{Binding PriceDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                  </DataTemplate>
-                </DataGridTemplateColumn.CellTemplate>
-              </DataGridTemplateColumn>
-              <DataGridTemplateColumn Width="140">
-                <DataGridTemplateColumn.Header>
-                  <TextBlock Text="Value" HorizontalAlignment="Right" />
-                </DataGridTemplateColumn.Header>
-                <DataGridTemplateColumn.CellTemplate>
-                  <DataTemplate x:DataType="vm:HoldingRowViewModel">
-                    <TextBlock Text="{Binding ValueDisplay}" Classes="mono" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                  </DataTemplate>
-                </DataGridTemplateColumn.CellTemplate>
-              </DataGridTemplateColumn>
-            </DataGrid.Columns>
-          </DataGrid>
+          <StackPanel>
+            <DataGrid ItemsSource="{Binding Holdings}"
+                      IsReadOnly="True"
+                      AutoGenerateColumns="False"
+                      CanUserSortColumns="True"
+                      controls:DataGridSortHelper.DefaultSortMember="ValueCents"
+                      controls:DataGridSortHelper.DefaultSortDirection="Descending"
+                      BorderThickness="0">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Security" Binding="{Binding SecurityDisplay}" SortMemberPath="SecurityDisplay" Width="2*" />
+                <DataGridTemplateColumn SortMemberPath="Percent" Width="110">
+                  <DataGridTemplateColumn.Header>
+                    <TextBlock Text="% of Total" HorizontalAlignment="Right" />
+                  </DataGridTemplateColumn.Header>
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:HoldingRowViewModel">
+                      <TextBlock Text="{Binding PercentDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn SortMemberPath="Units" Width="110">
+                  <DataGridTemplateColumn.Header>
+                    <TextBlock Text="Units" HorizontalAlignment="Right" />
+                  </DataGridTemplateColumn.Header>
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:HoldingRowViewModel">
+                      <TextBlock Text="{Binding UnitsDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn SortMemberPath="Price" Width="130">
+                  <DataGridTemplateColumn.Header>
+                    <TextBlock Text="Price" HorizontalAlignment="Right" />
+                  </DataGridTemplateColumn.Header>
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:HoldingRowViewModel">
+                      <TextBlock Text="{Binding PriceDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn SortMemberPath="ValueCents" Width="140">
+                  <DataGridTemplateColumn.Header>
+                    <TextBlock Text="Value" HorizontalAlignment="Right" />
+                  </DataGridTemplateColumn.Header>
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:HoldingRowViewModel">
+                      <TextBlock Text="{Binding ValueDisplay}" Classes="mono" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+              </DataGrid.Columns>
+            </DataGrid>
+
+            <!-- Pinned Total Row -->
+            <Border Classes="table-total-row" IsVisible="{Binding HasHoldingsTotal}">
+              <Grid ColumnDefinitions="2*,110,110,130,140">
+                <TextBlock Grid.Column="0" Text="{Binding HoldingsTotal.SecurityDisplay}" FontWeight="SemiBold" FontSize="13" Margin="12,0" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding HoldingsTotal.PercentDisplay}" Classes="mono" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Right" Margin="12,0" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="4" Text="{Binding HoldingsTotal.ValueDisplay}" Classes="mono" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Right" Margin="12,0" VerticalAlignment="Center" />
+              </Grid>
+            </Border>
+          </StackPanel>
         </Border>
       </StackPanel>
     </StackPanel>

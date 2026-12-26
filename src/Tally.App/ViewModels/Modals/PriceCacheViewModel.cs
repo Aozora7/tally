@@ -13,6 +13,7 @@ public sealed class PriceCacheRowViewModel
 {
     public SecurityPriceCacheEntry Entry { get; }
     public string YearMonth => Entry.YearMonth;
+    public long Price => Entry.Price;
     public string PriceDisplay { get; }
     public string FinalLabel => Entry.Final ? "Final" : "Provisional";
     public bool IsFinal => Entry.Final;

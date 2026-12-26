@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Tally.App.ViewModels.Modals"
+        xmlns:controls="using:Tally.App.Controls"
         x:Class="Tally.App.Views.Modals.RestoreBackupModal"
         x:DataType="vm:RestoreBackupViewModel"
         Title="Google Drive Backups"
@@ -25,11 +26,14 @@
                 IsReadOnly="True"
                 SelectionMode="Single"
                 AutoGenerateColumns="False"
+                CanUserSortColumns="True"
+                controls:DataGridSortHelper.DefaultSortMember="DateLabel"
+                controls:DataGridSortHelper.DefaultSortDirection="Descending"
                 BorderThickness="0">
         <DataGrid.Columns>
-          <DataGridTextColumn Header="Backup Date" Binding="{Binding DateLabel}" Width="130" />
-          <DataGridTextColumn Header="Size" Binding="{Binding SizeDisplay}" Width="110" />
-          <DataGridTextColumn Header="Modified (UTC)" Binding="{Binding ModifiedDisplay}" Width="*" />
+          <DataGridTextColumn Header="Backup Date" Binding="{Binding DateLabel}" SortMemberPath="DateLabel" Width="130" />
+          <DataGridTextColumn Header="Size" Binding="{Binding SizeDisplay}" SortMemberPath="SizeBytes" Width="110" />
+          <DataGridTextColumn Header="Modified (UTC)" Binding="{Binding ModifiedDisplay}" SortMemberPath="ModifiedDisplay" Width="*" />
         </DataGrid.Columns>
       </DataGrid>
     </Border>
