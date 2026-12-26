@@ -12,9 +12,9 @@
 
     <!-- Add/Edit Editor Card -->
     <Border DockPanel.Dock="Top" Classes="card" Margin="0,0,0,16" IsVisible="{Binding IsEditorOpen}">
-      <StackPanel Spacing="12" MaxWidth="520" HorizontalAlignment="Left">
+      <StackPanel Spacing="12">
         <TextBlock Text="{Binding EditorTitle}" Classes="section-title" />
-        <TextBox Text="{Binding EditorName}" PlaceholderText="Account name (e.g. Checking)" />
+        <TextBox Text="{Binding EditorName}" PlaceholderText="Account name (e.g. Checking)" Width="380" HorizontalAlignment="Left" />
         <CheckBox IsChecked="{Binding EditorIsDefault}" Content="Set as default account" />
         <TextBlock Text="{Binding EditorError}"
                    Foreground="#E05252"
@@ -28,7 +28,7 @@
     </Border>
 
     <!-- Accounts Table -->
-    <Border Classes="card" Padding="0">
+    <Border Classes="card" Padding="0" ClipToBounds="True">
       <DataGrid ItemsSource="{Binding Rows}"
                 IsReadOnly="True"
                 AutoGenerateColumns="False"
@@ -37,15 +37,17 @@
                 BorderThickness="0">
         <DataGrid.Columns>
           <DataGridTextColumn Header="Account Name" Binding="{Binding Name}" Width="2*" />
-          <DataGridTemplateColumn Header="Balance" Width="*">
+          <DataGridTemplateColumn Width="*">
+            <DataGridTemplateColumn.Header>
+              <TextBlock Text="Balance" HorizontalAlignment="Right" />
+            </DataGridTemplateColumn.Header>
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate x:DataType="vm:AccountRowViewModel">
                 <TextBlock Text="{Binding BalanceDisplay}"
                            Foreground="{Binding BalanceBrush}"
                            Classes="mono"
                            HorizontalAlignment="Right"
-                           VerticalAlignment="Center"
-                           Margin="0,0,8,0" />
+                           VerticalAlignment="Center" />
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
@@ -63,15 +65,11 @@
               <DataTemplate x:DataType="vm:AccountRowViewModel">
                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                   <Button Content="Edit"
-                          Classes="subtle"
-                          Padding="10,4"
-                          FontSize="12"
+                          Classes="subtle compact"
                           Command="{Binding $parent[UserControl].((vm:AccountsViewModel)DataContext).OpenEditCommand}"
                           CommandParameter="{Binding}" />
                   <Button Content="Delete"
-                          Classes="danger-subtle"
-                          Padding="10,4"
-                          FontSize="12"
+                          Classes="danger-subtle compact"
                           Command="{Binding $parent[UserControl].((vm:AccountsViewModel)DataContext).DeleteCommand}"
                           CommandParameter="{Binding}" />
                 </StackPanel>

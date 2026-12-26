@@ -26,7 +26,7 @@
                   <Button Content="XL" Classes="pill" Classes.active="{Binding IsFontXl}" Command="{Binding SetFontSizeCommand}" CommandParameter="xl" />
                 </StackPanel>
 
-                <TextBlock Grid.Row="1" Grid.Column="0" Text="Privacy Mode" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Privacy Mode" VerticalAlignment="Top" Margin="0,6,0,0" Foreground="{StaticResource TextSecondaryBrush}" />
                 <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
                   <ToggleSwitch IsChecked="{Binding PrivacyMode}" OnContent="Enabled" OffContent="Disabled" />
                   <TextBlock Text="Masks monetary amounts &amp; share quantities (Ctrl+Shift+P)" Classes="muted" TextWrapping="Wrap" />
@@ -102,7 +102,7 @@
               <Grid ColumnDefinitions="160,*">
                 <TextBlock Grid.Column="0" Text="Rotating Backups" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" />
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                  <NumericUpDown Value="{Binding BackupCount}" Minimum="1" Maximum="30" FormatString="0" Width="105" />
+                  <NumericUpDown Value="{Binding BackupCount}" Minimum="1" Maximum="30" FormatString="0" Width="115" />
                   <TextBlock Text="Daily backups (1–30)" Classes="muted" VerticalAlignment="Center" />
                 </StackPanel>
               </Grid>

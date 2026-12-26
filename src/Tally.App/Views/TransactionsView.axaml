@@ -21,33 +21,33 @@
     </Grid>
 
     <!-- Filter Bar -->
-    <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">
+    <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,6">
       <WrapPanel Orientation="Horizontal">
         <TextBox Name="SearchBox" Text="{Binding SearchText}" PlaceholderText="Search... (Ctrl+F)" Width="220" Margin="0,0,8,6" />
-        <TextBox Text="{Binding DateFrom}" Classes="mono" PlaceholderText="From YYYY-MM-DD" Width="155" Margin="0,0,8,6" />
-        <TextBox Text="{Binding DateTo}" Classes="mono" PlaceholderText="To YYYY-MM-DD" Width="155" Margin="0,0,8,6" />
+        <TextBox Text="{Binding DateFrom}" Classes="num" PlaceholderText="From YYYY-MM-DD" Width="150" Margin="0,0,8,6" />
+        <TextBox Text="{Binding DateTo}" Classes="num" PlaceholderText="To YYYY-MM-DD" Width="150" Margin="0,0,8,6" />
         <Button Content="Income" Classes="pill" Classes.active="{Binding FilterIncome}" Command="{Binding ToggleTypeFilterCommand}" CommandParameter="Income" Margin="0,0,4,6" />
         <Button Content="Fixed" Classes="pill" Classes.active="{Binding FilterFixed}" Command="{Binding ToggleTypeFilterCommand}" CommandParameter="Fixed" Margin="0,0,4,6" />
         <Button Content="Cyclical" Classes="pill" Classes.active="{Binding FilterCyclical}" Command="{Binding ToggleTypeFilterCommand}" CommandParameter="Cyclical" Margin="0,0,4,6" />
         <Button Content="Irregular" Classes="pill" Classes.active="{Binding FilterIrregular}" Command="{Binding ToggleTypeFilterCommand}" CommandParameter="Irregular" Margin="0,0,8,6" />
       </WrapPanel>
       <WrapPanel Orientation="Horizontal">
-        <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding FilterCategory}" PlaceholderText="All Categories" Width="170" Margin="0,0,8,4">
+        <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding FilterCategory}" PlaceholderText="All Categories" Width="170" Margin="0,0,8,6">
           <ComboBox.ItemTemplate>
             <DataTemplate x:DataType="models:Category">
               <TextBlock Text="{Binding Name}" />
             </DataTemplate>
           </ComboBox.ItemTemplate>
         </ComboBox>
-        <ComboBox ItemsSource="{Binding Accounts}" SelectedItem="{Binding FilterAccount}" PlaceholderText="All Accounts" Width="170" Margin="0,0,8,4">
+        <ComboBox ItemsSource="{Binding Accounts}" SelectedItem="{Binding FilterAccount}" PlaceholderText="All Accounts" Width="170" Margin="0,0,8,6">
           <ComboBox.ItemTemplate>
             <DataTemplate x:DataType="models:Account">
               <TextBlock Text="{Binding Name}" />
             </DataTemplate>
           </ComboBox.ItemTemplate>
         </ComboBox>
-        <ToggleButton Content="Transfers Only" IsChecked="{Binding FilterTransfersOnly}" Margin="0,0,8,4" />
-        <Button Content="Clear Filters" Classes="subtle" Command="{Binding ClearFiltersCommand}" Margin="0,0,0,4" />
+        <ToggleButton Content="Transfers Only" IsChecked="{Binding FilterTransfersOnly}" Margin="0,0,8,6" />
+        <Button Content="Clear Filters" Classes="subtle" Command="{Binding ClearFiltersCommand}" Margin="0,0,0,6" />
       </WrapPanel>
     </StackPanel>
 
@@ -62,8 +62,8 @@
             </DataTemplate>
           </ComboBox.ItemTemplate>
         </ComboBox>
-        <Button Content="Assign Category" Classes="primary" Padding="10,5" Command="{Binding ApplyBulkCategoryCommand}" />
-        <Button Content="Delete Selected" Classes="danger" Padding="10,5" Command="{Binding DeleteBulkSelectedCommand}" />
+        <Button Content="Assign Category" Classes="primary" Command="{Binding ApplyBulkCategoryCommand}" />
+        <Button Content="Delete Selected" Classes="danger" Command="{Binding DeleteBulkSelectedCommand}" />
       </StackPanel>
     </Border>
 
@@ -72,8 +72,8 @@
       <StackPanel Spacing="10">
         <TextBlock Text="{Binding EditorTitle}" Classes="section-title" />
         <Grid ColumnDefinitions="130,130,*,160,160,160" ColumnSpacing="8">
-          <TextBox Grid.Column="0" Text="{Binding EditorDate}" Classes="mono" PlaceholderText="YYYY-MM-DD" />
-          <TextBox Grid.Column="1" Text="{Binding EditorAmount}" Classes="mono" PlaceholderText="-25.00" />
+          <TextBox Grid.Column="0" Text="{Binding EditorDate}" Classes="num" PlaceholderText="YYYY-MM-DD" />
+          <TextBox Grid.Column="1" Text="{Binding EditorAmount}" Classes="num" PlaceholderText="-25.00" />
           <TextBox Grid.Column="2" Text="{Binding EditorDescription}" PlaceholderText="Description" />
           <ComboBox Grid.Column="3" ItemsSource="{Binding Accounts}" SelectedItem="{Binding EditorAccount}" PlaceholderText="Account" HorizontalAlignment="Stretch">
             <ComboBox.ItemTemplate>
@@ -109,22 +109,31 @@
     </Border>
 
     <!-- Transactions DataGrid -->
-    <Border Classes="card" Padding="0">
+    <Border Classes="card" Padding="0" ClipToBounds="True">
       <DataGrid ItemsSource="{Binding Rows}"
                 AutoGenerateColumns="False"
                 CanUserSortColumns="True"
                 CanUserResizeColumns="True"
                 BorderThickness="0">
         <DataGrid.Columns>
-          <DataGridTemplateColumn Header="" Width="52">
+          <DataGridTemplateColumn Header="" Width="48">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate x:DataType="vm:TransactionRowViewModel">
                 <CheckBox IsChecked="{Binding IsChecked}" HorizontalAlignment="Center" MinWidth="0" Padding="0" />
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
-          <DataGridTextColumn Header="Date" Binding="{Binding Date}" IsReadOnly="True" Width="110" />
-          <DataGridTemplateColumn Header="Amount" SortMemberPath="AmountCents" Width="120">
+          <DataGridTemplateColumn Header="Date" SortMemberPath="Date" Width="120">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:TransactionRowViewModel">
+                <TextBlock Text="{Binding Date}" Classes="mono" VerticalAlignment="Center" />
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTemplateColumn SortMemberPath="AmountCents" Width="120">
+            <DataGridTemplateColumn.Header>
+              <TextBlock Text="Amount" HorizontalAlignment="Right" />
+            </DataGridTemplateColumn.Header>
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate x:DataType="vm:TransactionRowViewModel">
                 <TextBlock Text="{Binding AmountDisplay}"
@@ -135,35 +144,31 @@
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
-          <DataGridTemplateColumn Header="Description" SortMemberPath="Description" Width="2.5*">
+          <DataGridTemplateColumn Header="Description" SortMemberPath="Description" Width="2.4*">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate x:DataType="vm:TransactionRowViewModel">
-                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                  <Border Classes="badge badge-brand" IsVisible="{Binding IsSplit}">
+                <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
+                  <Border Grid.Column="0" Classes="badge badge-brand" Margin="0,0,6,0" IsVisible="{Binding IsSplit}">
                     <TextBlock Text="Split" FontSize="10" Foreground="#5CB2F5" />
                   </Border>
-                  <TextBlock Text="{Binding Description}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                </StackPanel>
+                  <TextBlock Grid.Column="1" Text="{Binding Description}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </Grid>
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
-          <DataGridTextColumn Header="Account" Binding="{Binding AccountName}" IsReadOnly="True" Width="130" />
-          <DataGridTextColumn Header="Category" Binding="{Binding CategoryName}" IsReadOnly="True" Width="130" />
-          <DataGridTextColumn Header="Transfer To" Binding="{Binding TransferAccountName}" IsReadOnly="True" Width="130" />
-          <DataGridTemplateColumn Header="Actions" Width="165">
+          <DataGridTextColumn Header="Account" Binding="{Binding AccountName}" IsReadOnly="True" Width="145" />
+          <DataGridTextColumn Header="Category" Binding="{Binding CategoryName}" IsReadOnly="True" Width="145" />
+          <DataGridTextColumn Header="Transfer To" Binding="{Binding TransferAccountName}" IsReadOnly="True" Width="150" />
+          <DataGridTemplateColumn Header="Actions" Width="155">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate x:DataType="vm:TransactionRowViewModel">
                 <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                   <Button Content="Edit"
-                          Classes="subtle"
-                          Padding="8,3"
-                          FontSize="11"
+                          Classes="subtle compact"
                           Command="{Binding $parent[UserControl].((vm:TransactionsViewModel)DataContext).OpenEditCommand}"
                           CommandParameter="{Binding}" />
                   <Button Content="Rule"
-                          Classes="subtle"
-                          Padding="8,3"
-                          FontSize="11"
+                          Classes="subtle compact"
                           ToolTip.Tip="Create Rule from Transaction"
                           Command="{Binding $parent[UserControl].((vm:TransactionsViewModel)DataContext).CreateRuleFromRowCommand}"
                           CommandParameter="{Binding}" />

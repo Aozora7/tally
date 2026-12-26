@@ -64,15 +64,24 @@
         </DockPanel>
       </Border>
 
-      <Border Grid.Column="2" Classes="card" Padding="0">
+      <Border Grid.Column="2" Classes="card" Padding="0" ClipToBounds="True">
         <DataGrid ItemsSource="{Binding DiffRows}"
                   IsReadOnly="True"
                   AutoGenerateColumns="False"
                   CanUserResizeColumns="True"
                   BorderThickness="0">
           <DataGrid.Columns>
-            <DataGridTextColumn Header="Date" Binding="{Binding Date}" Width="100" />
-            <DataGridTemplateColumn Header="Amount" Width="110">
+            <DataGridTemplateColumn Header="Date" Width="115">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate x:DataType="vm:RuleDiffRowViewModel">
+                  <TextBlock Text="{Binding Date}" Classes="mono" VerticalAlignment="Center" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn Width="115">
+              <DataGridTemplateColumn.Header>
+                <TextBlock Text="Amount" HorizontalAlignment="Right" />
+              </DataGridTemplateColumn.Header>
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate x:DataType="vm:RuleDiffRowViewModel">
                   <TextBlock Text="{Binding AmountDisplay}"
@@ -84,8 +93,8 @@
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
             <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="2*" />
-            <DataGridTextColumn Header="Rule" Binding="{Binding RuleName}" Width="*" />
-            <DataGridTemplateColumn Header="Change" Width="1.5*">
+            <DataGridTextColumn Header="Rule" Binding="{Binding RuleName}" Width="1.2*" />
+            <DataGridTemplateColumn Header="Change" Width="1.6*">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate x:DataType="vm:RuleDiffRowViewModel">
                   <TextBlock Text="{Binding ChangeSummary}"

@@ -27,7 +27,7 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:PeriodOptionViewModel">
               <Button Content="{Binding Period}"
-                      Classes="pill"
+                      Classes="pill compact"
                       Classes.active="{Binding IsSelected}"
                       HorizontalAlignment="Stretch"
                       HorizontalContentAlignment="Center"
@@ -53,7 +53,7 @@
       <!-- Performance by Period Table -->
       <StackPanel Spacing="10">
         <TextBlock Text="Performance by Period" Classes="section-title" />
-        <Border Classes="card" Padding="0">
+        <Border Classes="card" Padding="0" ClipToBounds="True">
           <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
             <StackPanel>
               <!-- Header Row -->
@@ -68,10 +68,12 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:PerfHeaderColumnViewModel">
-                        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" MinWidth="110" Margin="8,0">
-                          <Ellipse Width="7" Height="7" Fill="{Binding ColorBrush}" VerticalAlignment="Center" />
-                          <TextBlock Text="{Binding Ticker}" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
-                        </StackPanel>
+                        <Border MinWidth="110" Padding="8,0">
+                          <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                            <Ellipse Width="7" Height="7" Fill="{Binding ColorBrush}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Ticker}" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                          </StackPanel>
+                        </Border>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
@@ -93,14 +95,15 @@
                           </ItemsControl.ItemsPanel>
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:PerfCellViewModel">
-                              <TextBlock Text="{Binding Text}"
-                                         Foreground="{Binding Brush}"
-                                         Classes="mono"
-                                         FontSize="13"
-                                         HorizontalAlignment="Right"
-                                         VerticalAlignment="Center"
-                                         MinWidth="110"
-                                         Margin="8,0" />
+                              <Border MinWidth="110" Padding="8,0">
+                                <TextBlock Text="{Binding Text}"
+                                           Foreground="{Binding Brush}"
+                                           Classes="mono"
+                                           FontSize="13"
+                                           HorizontalAlignment="Right"
+                                           TextAlignment="Right"
+                                           VerticalAlignment="Center" />
+                              </Border>
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>

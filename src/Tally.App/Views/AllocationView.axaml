@@ -44,9 +44,9 @@
       </Border>
 
       <!-- Current vs Target Allocation Table -->
-      <Border Classes="card" Padding="0">
-        <StackPanel>
-          <TextBlock Text="Current vs Target Allocation" Classes="section-title" Margin="16,14,16,10" />
+      <StackPanel Spacing="10">
+        <TextBlock Text="Current vs Target Allocation" Classes="section-title" />
+        <Border Classes="card" Padding="0" ClipToBounds="True">
           <DataGrid ItemsSource="{Binding AllocationRows}"
                     IsReadOnly="True"
                     AutoGenerateColumns="False"
@@ -54,42 +54,60 @@
                     BorderThickness="0">
             <DataGrid.Columns>
               <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" Width="*" />
-              <DataGridTemplateColumn Header="Current Value" Width="*">
+              <DataGridTemplateColumn Width="*">
+                <DataGridTemplateColumn.Header>
+                  <TextBlock Text="Current Value" HorizontalAlignment="Right" />
+                </DataGridTemplateColumn.Header>
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:AllocationRowViewModel">
                     <TextBlock Text="{Binding CurrentValueDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Header="Current %" Width="110">
+              <DataGridTemplateColumn Width="110">
+                <DataGridTemplateColumn.Header>
+                  <TextBlock Text="Current %" HorizontalAlignment="Right" />
+                </DataGridTemplateColumn.Header>
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:AllocationRowViewModel">
                     <TextBlock Text="{Binding CurrentPctDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Header="Target %" Width="110">
+              <DataGridTemplateColumn Width="110">
+                <DataGridTemplateColumn.Header>
+                  <TextBlock Text="Target %" HorizontalAlignment="Right" />
+                </DataGridTemplateColumn.Header>
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:AllocationRowViewModel">
                     <TextBlock Text="{Binding TargetPctDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Header="Deviation" Width="110">
+              <DataGridTemplateColumn Width="110">
+                <DataGridTemplateColumn.Header>
+                  <TextBlock Text="Deviation" HorizontalAlignment="Right" />
+                </DataGridTemplateColumn.Header>
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:AllocationRowViewModel">
                     <TextBlock Text="{Binding DeviationPctDisplay}" Foreground="{Binding DeviationPctBrush}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Header="Target Value" Width="*">
+              <DataGridTemplateColumn Width="*">
+                <DataGridTemplateColumn.Header>
+                  <TextBlock Text="Target Value" HorizontalAlignment="Right" />
+                </DataGridTemplateColumn.Header>
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:AllocationRowViewModel">
                     <TextBlock Text="{Binding TargetValueDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Header="Deviation Value" Width="*">
+              <DataGridTemplateColumn Width="*">
+                <DataGridTemplateColumn.Header>
+                  <TextBlock Text="Deviation Value" HorizontalAlignment="Right" />
+                </DataGridTemplateColumn.Header>
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:AllocationRowViewModel">
                     <TextBlock Text="{Binding DeviationValueDisplay}" Foreground="{Binding DeviationValueBrush}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
@@ -98,8 +116,8 @@
               </DataGridTemplateColumn>
             </DataGrid.Columns>
           </DataGrid>
-        </StackPanel>
-      </Border>
+        </Border>
+      </StackPanel>
 
       <!-- Rebalance Calculator -->
       <Border Classes="card">
@@ -107,9 +125,9 @@
           <TextBlock Text="Rebalance Calculator" Classes="section-title" />
           <TextBlock Text="Enter a deposit (positive) or withdrawal (negative) amount to see which single security to trade." Classes="muted" />
 
-          <StackPanel Spacing="4" MaxWidth="260" HorizontalAlignment="Left">
+          <StackPanel Spacing="4" HorizontalAlignment="Left">
             <TextBlock Text="Transaction Amount" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
-            <TextBox Text="{Binding RebalanceAmountText}" Classes="mono" PlaceholderText="e.g. 1000 or -500" />
+            <TextBox Text="{Binding RebalanceAmountText}" Classes="num" Width="220" PlaceholderText="e.g. 1000 or -500" />
           </StackPanel>
 
           <Border Classes="card"
@@ -125,42 +143,57 @@
                            FontWeight="SemiBold" />
               </StackPanel>
 
-              <DataGrid ItemsSource="{Binding RebalancePreviewRows}"
-                        IsReadOnly="True"
-                        AutoGenerateColumns="False"
-                        CanUserSortColumns="False">
-                <DataGrid.Columns>
-                  <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" Width="*" />
-                  <DataGridTemplateColumn Header="New Value" Width="*">
-                    <DataGridTemplateColumn.CellTemplate>
-                      <DataTemplate x:DataType="vm:RebalancePreviewRowViewModel">
-                        <TextBlock Text="{Binding NewValueDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                      </DataTemplate>
-                    </DataGridTemplateColumn.CellTemplate>
-                  </DataGridTemplateColumn>
-                  <DataGridTemplateColumn Header="New %" Width="110">
-                    <DataGridTemplateColumn.CellTemplate>
-                      <DataTemplate x:DataType="vm:RebalancePreviewRowViewModel">
-                        <TextBlock Text="{Binding NewPctDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                      </DataTemplate>
-                    </DataGridTemplateColumn.CellTemplate>
-                  </DataGridTemplateColumn>
-                  <DataGridTemplateColumn Header="Target %" Width="110">
-                    <DataGridTemplateColumn.CellTemplate>
-                      <DataTemplate x:DataType="vm:RebalancePreviewRowViewModel">
-                        <TextBlock Text="{Binding TargetPctDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                      </DataTemplate>
-                    </DataGridTemplateColumn.CellTemplate>
-                  </DataGridTemplateColumn>
-                  <DataGridTemplateColumn Header="Resulting Dev" Width="120">
-                    <DataGridTemplateColumn.CellTemplate>
-                      <DataTemplate x:DataType="vm:RebalancePreviewRowViewModel">
-                        <TextBlock Text="{Binding DeviationDisplay}" Foreground="{Binding DeviationBrush}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                      </DataTemplate>
-                    </DataGridTemplateColumn.CellTemplate>
-                  </DataGridTemplateColumn>
-                </DataGrid.Columns>
-              </DataGrid>
+              <Border Classes="card" Padding="0" ClipToBounds="True">
+                <DataGrid ItemsSource="{Binding RebalancePreviewRows}"
+                          IsReadOnly="True"
+                          AutoGenerateColumns="False"
+                          CanUserSortColumns="False"
+                          BorderThickness="0">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" Width="*" />
+                    <DataGridTemplateColumn Width="*">
+                      <DataGridTemplateColumn.Header>
+                        <TextBlock Text="New Value" HorizontalAlignment="Right" />
+                      </DataGridTemplateColumn.Header>
+                      <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate x:DataType="vm:RebalancePreviewRowViewModel">
+                          <TextBlock Text="{Binding NewValueDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </DataTemplate>
+                      </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="110">
+                      <DataGridTemplateColumn.Header>
+                        <TextBlock Text="New %" HorizontalAlignment="Right" />
+                      </DataGridTemplateColumn.Header>
+                      <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate x:DataType="vm:RebalancePreviewRowViewModel">
+                          <TextBlock Text="{Binding NewPctDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </DataTemplate>
+                      </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="110">
+                      <DataGridTemplateColumn.Header>
+                        <TextBlock Text="Target %" HorizontalAlignment="Right" />
+                      </DataGridTemplateColumn.Header>
+                      <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate x:DataType="vm:RebalancePreviewRowViewModel">
+                          <TextBlock Text="{Binding TargetPctDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </DataTemplate>
+                      </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="120">
+                      <DataGridTemplateColumn.Header>
+                        <TextBlock Text="Resulting Dev" HorizontalAlignment="Right" />
+                      </DataGridTemplateColumn.Header>
+                      <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate x:DataType="vm:RebalancePreviewRowViewModel">
+                          <TextBlock Text="{Binding DeviationDisplay}" Foreground="{Binding DeviationBrush}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </DataTemplate>
+                      </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                  </DataGrid.Columns>
+                </DataGrid>
+              </Border>
             </StackPanel>
           </Border>
         </StackPanel>

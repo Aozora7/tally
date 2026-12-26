@@ -11,11 +11,11 @@
 
     <!-- Add/Edit Card -->
     <Border DockPanel.Dock="Top" Classes="card" Margin="0,0,0,14" IsVisible="{Binding IsEditorOpen}">
-      <StackPanel Spacing="10" MaxWidth="620" HorizontalAlignment="Left">
+      <StackPanel Spacing="10">
         <TextBlock Text="{Binding EditorTitle}" Classes="section-title" />
-        <Grid ColumnDefinitions="160,180,*" ColumnSpacing="10">
-          <TextBox Grid.Column="0" Text="{Binding EditorTicker}" Classes="mono" PlaceholderText="Ticker (e.g. IWDA.AS)" />
-          <TextBox Grid.Column="1" Text="{Binding EditorIsin}" Classes="mono" PlaceholderText="ISIN (optional)" />
+        <Grid ColumnDefinitions="160,190,*" ColumnSpacing="10">
+          <TextBox Grid.Column="0" Text="{Binding EditorTicker}" Classes="num" PlaceholderText="Ticker (e.g. IWDA.AS)" />
+          <TextBox Grid.Column="1" Text="{Binding EditorIsin}" Classes="num" PlaceholderText="ISIN (optional)" />
           <TextBox Grid.Column="2" Text="{Binding EditorLabel}" PlaceholderText="Display label (optional)" />
         </Grid>
         <TextBlock Text="{Binding EditorError}" Foreground="#E05252" FontSize="12" IsVisible="{Binding EditorError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -26,7 +26,7 @@
       </StackPanel>
     </Border>
 
-    <Border Classes="card" Padding="0">
+    <Border Classes="card" Padding="0" ClipToBounds="True">
       <DataGrid ItemsSource="{Binding Rows}"
                 IsReadOnly="True"
                 AutoGenerateColumns="False"
@@ -36,34 +36,31 @@
           <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" Width="140" />
           <DataGridTextColumn Header="ISIN" Binding="{Binding Isin}" Width="160" />
           <DataGridTextColumn Header="Label" Binding="{Binding Label}" Width="2*" />
-          <DataGridTemplateColumn Header="Prices" Width="96">
+          <DataGridTemplateColumn Width="96">
+            <DataGridTemplateColumn.Header>
+              <TextBlock Text="Prices" HorizontalAlignment="Right" />
+            </DataGridTemplateColumn.Header>
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate x:DataType="vm:SecurityRowViewModel">
-                <TextBlock Text="{Binding CachedMonthCount}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBlock Text="{Binding CachedMonthCount}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
-          <DataGridTemplateColumn Header="Actions" Width="300">
+          <DataGridTemplateColumn Header="Actions" Width="260">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate x:DataType="vm:SecurityRowViewModel">
                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                   <Button Content="Fetch"
-                          Classes="secondary"
-                          Padding="10,4"
-                          FontSize="12"
+                          Classes="secondary compact"
                           IsEnabled="{Binding !IsFetching}"
                           Command="{Binding $parent[UserControl].((vm:SecuritiesViewModel)DataContext).FetchPricesCommand}"
                           CommandParameter="{Binding}" />
                   <Button Content="Prices"
-                          Classes="subtle"
-                          Padding="10,4"
-                          FontSize="12"
+                          Classes="subtle compact"
                           Command="{Binding $parent[UserControl].((vm:SecuritiesViewModel)DataContext).OpenPriceCacheCommand}"
                           CommandParameter="{Binding}" />
                   <Button Content="Edit"
-                          Classes="subtle"
-                          Padding="10,4"
-                          FontSize="12"
+                          Classes="subtle compact"
                           Command="{Binding $parent[UserControl].((vm:SecuritiesViewModel)DataContext).OpenEditCommand}"
                           CommandParameter="{Binding}" />
                   <Button Classes="icon-btn"

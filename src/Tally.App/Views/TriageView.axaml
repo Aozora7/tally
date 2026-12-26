@@ -27,7 +27,7 @@
           <StackPanel Spacing="12">
             <!-- Header Row: Editable Date + Description + Amount -->
             <Grid ColumnDefinitions="130,*,Auto" ColumnSpacing="10">
-              <TextBox Grid.Column="0" Text="{Binding EditDate}" Classes="mono" PlaceholderText="YYYY-MM-DD" />
+              <TextBox Grid.Column="0" Text="{Binding EditDate}" Classes="num" PlaceholderText="YYYY-MM-DD" />
               <TextBox Grid.Column="1" Text="{Binding EditDescription}" PlaceholderText="Description" />
               <TextBlock Grid.Column="2"
                          Text="{Binding SelectedAmountDisplay}"
@@ -53,7 +53,7 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:PillOptionViewModel">
                     <Button Content="{Binding Label}"
-                            Classes="pill"
+                            Classes="pill compact"
                             Classes.active="{Binding IsSelected}"
                             Margin="0,0,6,6"
                             Command="{Binding $parent[UserControl].((vm:TriageViewModel)DataContext).SelectAccountPillCommand}"
@@ -76,7 +76,7 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:PillOptionViewModel">
                       <Button Content="{Binding Label}"
-                              Classes="pill"
+                              Classes="pill compact"
                               Classes.active="{Binding IsSelected}"
                               Margin="0,0,6,6"
                               Command="{Binding $parent[UserControl].((vm:TriageViewModel)DataContext).SelectCategoryPillCommand}"
@@ -97,7 +97,7 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:PillOptionViewModel">
                       <Button Content="{Binding Label}"
-                              Classes="pill"
+                              Classes="pill compact"
                               Classes.active="{Binding IsSelected}"
                               Margin="0,0,6,6"
                               Command="{Binding $parent[UserControl].((vm:TriageViewModel)DataContext).SelectTransferPillCommand}"
@@ -118,14 +118,14 @@
                            FontSize="12"
                            Foreground="{StaticResource WarningBrightBrush}"
                            VerticalAlignment="Center" />
-                <Button Grid.Column="2" Content="+ Add Part" Classes="subtle" Padding="10,4" FontSize="12" Command="{Binding AddSplitPartCommand}" />
+                <Button Grid.Column="2" Content="+ Add Part" Classes="subtle compact" Command="{Binding AddSplitPartCommand}" />
               </Grid>
 
               <ItemsControl ItemsSource="{Binding SplitParts}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:SplitPartViewModel">
                     <Grid ColumnDefinitions="110,*,160,160,Auto" ColumnSpacing="8" Margin="0,4">
-                      <TextBox Grid.Column="0" Text="{Binding AmountText}" Classes="mono" PlaceholderText="0.00" />
+                      <TextBox Grid.Column="0" Text="{Binding AmountText}" Classes="num" PlaceholderText="0.00" />
                       <TextBox Grid.Column="1" Text="{Binding Description}" PlaceholderText="Part description" />
                       <ComboBox Grid.Column="2"
                                 ItemsSource="{Binding $parent[UserControl].((vm:TriageViewModel)DataContext).AvailableCategories}"
@@ -207,7 +207,7 @@
       <!-- Queue Table -->
       <DockPanel Grid.Row="2" Margin="0,6,0,0">
         <TextBlock DockPanel.Dock="Top" Text="{Binding RemainingLabel}" Classes="muted" Margin="0,0,0,8" />
-        <Border Classes="card" Padding="0">
+        <Border Classes="card" Padding="0" ClipToBounds="True">
           <DataGrid Name="TriageGrid"
                     ItemsSource="{Binding Rows}"
                     SelectedItem="{Binding SelectedRow}"
@@ -217,8 +217,17 @@
                     CanUserResizeColumns="True"
                     BorderThickness="0">
             <DataGrid.Columns>
-              <DataGridTextColumn Header="Date" Binding="{Binding Date}" Width="115" />
-              <DataGridTemplateColumn Header="Amount" Width="130">
+              <DataGridTemplateColumn Header="Date" Width="120">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate x:DataType="vm:TriageRowViewModel">
+                    <TextBlock Text="{Binding Date}" Classes="mono" VerticalAlignment="Center" />
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn Width="130">
+                <DataGridTemplateColumn.Header>
+                  <TextBlock Text="Amount" HorizontalAlignment="Right" />
+                </DataGridTemplateColumn.Header>
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:TriageRowViewModel">
                     <TextBlock Text="{Binding AmountDisplay}"

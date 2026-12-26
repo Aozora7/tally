@@ -15,7 +15,7 @@
 
     <!-- Add/Edit Editor Card -->
     <Border DockPanel.Dock="Top" Classes="card" Margin="0,0,0,16" IsVisible="{Binding IsEditorOpen}">
-      <StackPanel Spacing="12" MaxWidth="680" HorizontalAlignment="Left">
+      <StackPanel Spacing="12">
         <TextBlock Text="{Binding EditorTitle}" Classes="section-title" />
 
         <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
@@ -26,33 +26,35 @@
           <StackPanel Grid.Column="1" Spacing="4">
             <TextBlock Text="Description Regex (case-insensitive)" Classes="muted" />
             <TextBox Text="{Binding EditorPattern}" Classes="mono" PlaceholderText="e.g. supermarket|groceries" />
-            <TextBlock Text="{Binding RegexStatusText}"
-                       FontSize="11"
-                       Foreground="#52C478"
-                       IsVisible="{Binding IsRegexValid}" />
-            <TextBlock Text="{Binding RegexStatusText}"
-                       FontSize="11"
-                       Foreground="#E05252"
-                       IsVisible="{Binding !IsRegexValid}" />
+            <Panel IsVisible="{Binding RegexStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+              <TextBlock Text="{Binding RegexStatusText}"
+                         FontSize="11"
+                         Foreground="#52C478"
+                         IsVisible="{Binding IsRegexValid}" />
+              <TextBlock Text="{Binding RegexStatusText}"
+                         FontSize="11"
+                         Foreground="#E05252"
+                         IsVisible="{Binding !IsRegexValid}" />
+            </Panel>
           </StackPanel>
         </Grid>
 
         <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="10">
           <StackPanel Grid.Column="0" Spacing="4">
             <TextBlock Text="Min Amount" Classes="muted" />
-            <TextBox Text="{Binding EditorMinAmount}" Classes="mono" PlaceholderText="-100.00" />
+            <TextBox Text="{Binding EditorMinAmount}" Classes="num" PlaceholderText="-100.00" />
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="4">
             <TextBlock Text="Max Amount" Classes="muted" />
-            <TextBox Text="{Binding EditorMaxAmount}" Classes="mono" PlaceholderText="500.00" />
+            <TextBox Text="{Binding EditorMaxAmount}" Classes="num" PlaceholderText="500.00" />
           </StackPanel>
           <StackPanel Grid.Column="2" Spacing="4">
             <TextBlock Text="Min Date" Classes="muted" />
-            <TextBox Text="{Binding EditorMinDate}" Classes="mono" PlaceholderText="YYYY-MM-DD" />
+            <TextBox Text="{Binding EditorMinDate}" Classes="num" PlaceholderText="YYYY-MM-DD" />
           </StackPanel>
           <StackPanel Grid.Column="3" Spacing="4">
             <TextBlock Text="Max Date" Classes="muted" />
-            <TextBox Text="{Binding EditorMaxDate}" Classes="mono" PlaceholderText="YYYY-MM-DD" />
+            <TextBox Text="{Binding EditorMaxDate}" Classes="num" PlaceholderText="YYYY-MM-DD" />
           </StackPanel>
         </Grid>
 
@@ -142,15 +144,11 @@
 
                     <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                       <Button Content="Edit"
-                              Classes="subtle"
-                              Padding="10,4"
-                              FontSize="12"
+                              Classes="subtle compact"
                               Command="{Binding $parent[UserControl].((vm:RulesViewModel)DataContext).OpenEditCommand}"
                               CommandParameter="{Binding}" />
                       <Button Content="Delete"
-                              Classes="danger-subtle"
-                              Padding="10,4"
-                              FontSize="12"
+                              Classes="danger-subtle compact"
                               Command="{Binding $parent[UserControl].((vm:RulesViewModel)DataContext).DeleteCommand}"
                               CommandParameter="{Binding}" />
                     </StackPanel>

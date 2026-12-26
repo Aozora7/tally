@@ -16,10 +16,10 @@
       <StackPanel Spacing="8">
         <TextBlock Text="Add / Override Monthly Price" FontWeight="SemiBold" FontSize="12" />
         <Grid ColumnDefinitions="120,*,Auto,Auto" ColumnSpacing="8">
-          <TextBox Grid.Column="0" Text="{Binding NewYearMonth}" Classes="mono" PlaceholderText="YYYY-MM" />
-          <TextBox Grid.Column="1" Text="{Binding NewPrice}" Classes="mono" PlaceholderText="Price (e.g. 95.40)" />
+          <TextBox Grid.Column="0" Text="{Binding NewYearMonth}" Classes="num" PlaceholderText="YYYY-MM" />
+          <TextBox Grid.Column="1" Text="{Binding NewPrice}" Classes="num" PlaceholderText="Price (e.g. 95.40)" />
           <CheckBox Grid.Column="2" IsChecked="{Binding NewIsFinal}" Content="Final" VerticalAlignment="Center" />
-          <Button Grid.Column="3" Content="Save" Classes="primary" Padding="12,6" Command="{Binding AddOrOverrideCommand}" />
+          <Button Grid.Column="3" Content="Save" Classes="primary" Command="{Binding AddOrOverrideCommand}" />
         </Grid>
         <TextBlock Text="{Binding Error}" Foreground="#E05252" FontSize="11" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       </StackPanel>
@@ -27,14 +27,23 @@
 
     <Button DockPanel.Dock="Bottom" Content="Close" Classes="subtle" HorizontalAlignment="Right" Margin="0,12,0,0" Command="{Binding CloseCommand}" />
 
-    <Border Classes="card" Padding="0">
+    <Border Classes="card" Padding="0" ClipToBounds="True">
       <DataGrid ItemsSource="{Binding Rows}"
                 IsReadOnly="True"
                 AutoGenerateColumns="False"
                 BorderThickness="0">
         <DataGrid.Columns>
-          <DataGridTextColumn Header="Month" Binding="{Binding YearMonth}" Width="110" />
-          <DataGridTemplateColumn Header="Price" Width="*">
+          <DataGridTemplateColumn Header="Month" Width="110">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:PriceCacheRowViewModel">
+                <TextBlock Text="{Binding YearMonth}" Classes="mono" VerticalAlignment="Center" />
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTemplateColumn Width="*">
+            <DataGridTemplateColumn.Header>
+              <TextBlock Text="Price" HorizontalAlignment="Right" />
+            </DataGridTemplateColumn.Header>
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate x:DataType="vm:PriceCacheRowViewModel">
                 <TextBlock Text="{Binding PriceDisplay}" Classes="mono" HorizontalAlignment="Right" VerticalAlignment="Center" />

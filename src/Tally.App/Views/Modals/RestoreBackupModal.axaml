@@ -19,7 +19,7 @@
       <Button Content="Restore Selected Backup" Classes="danger" Command="{Binding RestoreCommand}" IsEnabled="{Binding HasSelection}" />
     </StackPanel>
 
-    <Border Classes="card" Padding="0">
+    <Border Classes="card" Padding="0" ClipToBounds="True">
       <DataGrid ItemsSource="{Binding Backups}"
                 SelectedItem="{Binding SelectedBackup}"
                 IsReadOnly="True"

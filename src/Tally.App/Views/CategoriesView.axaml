@@ -14,9 +14,9 @@
 
     <!-- Add/Edit Editor Card -->
     <Border DockPanel.Dock="Top" Classes="card" Margin="0,0,0,16" IsVisible="{Binding IsEditorOpen}">
-      <StackPanel Spacing="12" MaxWidth="520" HorizontalAlignment="Left">
+      <StackPanel Spacing="12">
         <TextBlock Text="{Binding EditorTitle}" Classes="section-title" />
-        <TextBox Text="{Binding EditorName}" PlaceholderText="Category name (e.g. Groceries)" />
+        <TextBox Text="{Binding EditorName}" PlaceholderText="Category name (e.g. Groceries)" Width="380" HorizontalAlignment="Left" />
         <StackPanel Spacing="4">
           <TextBlock Text="Category Type" Classes="muted" />
           <ComboBox ItemsSource="{Binding AvailableTypes}" SelectedItem="{Binding EditorType}" Width="220" />
@@ -72,15 +72,11 @@
 
                     <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                       <Button Content="Edit"
-                              Classes="subtle"
-                              Padding="10,4"
-                              FontSize="12"
+                              Classes="subtle compact"
                               Command="{Binding $parent[UserControl].((vm:CategoriesViewModel)DataContext).OpenEditCommand}"
                               CommandParameter="{Binding}" />
                       <Button Content="Delete"
-                              Classes="danger-subtle"
-                              Padding="10,4"
-                              FontSize="12"
+                              Classes="danger-subtle compact"
                               Command="{Binding $parent[UserControl].((vm:CategoriesViewModel)DataContext).DeleteCommand}"
                               CommandParameter="{Binding}" />
                     </StackPanel>
