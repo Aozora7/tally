@@ -149,6 +149,20 @@ public static class ChartHelpers
         return [bottomAxis, topAxis];
     }
 
+    private static (double[] Separators, Dictionary<int, string> LabelMap) ExtractSparseTicks(string[] labels)
+    {
+        var map = new Dictionary<int, string>();
+        for (int i = 0; i < labels.Length; i++)
+        {
+            if (!string.IsNullOrEmpty(labels[i]))
+            {
+                map[i] = labels[i];
+            }
+        }
+        var seps = map.Keys.OrderBy(k => k).Select(k => (double)k).ToArray();
+        return (seps, map);
+    }
+
     public static Axis[] BuildDailyDualXAxes(IReadOnlyList<string> dates, bool isLineChart)
     {
         int count = dates.Count;
@@ -159,14 +173,19 @@ public static class ChartHelpers
         var monthLabels = ChartTickCalculator.ComputeDailyDateTickLabels(dates);
         var yearLabels = ChartTickCalculator.ComputeYearTickLabels(dates, groups);
 
+        // Use CustomSeparators containing ONLY non-empty tick indices so LiveCharts2 renders ~15-25 labels
+        // instead of allocating/measuring 4,000+ empty tick objects on 2,000-day series.
+        var (monthSeps, monthMap) = ExtractSparseTicks(monthLabels);
+        var (yearSeps, yearMap) = ExtractSparseTicks(yearLabels);
+
         var bottomAxis = new Axis
         {
-            Labels = monthLabels,
+            CustomSeparators = monthSeps,
+            Labeler = v => monthMap.TryGetValue((int)Math.Round(v), out var lbl) ? lbl : string.Empty,
             LabelsRotation = -45,
             MinLimit = minLimit,
             MaxLimit = maxLimit,
             MinStep = 1,
-            ForceStepToMin = true,
             TextSize = 12,
             LabelsPaint = MutedLabelPaint,
             SeparatorsPaint = null,
@@ -178,11 +197,11 @@ public static class ChartHelpers
         var topAxis = new Axis
         {
             Position = AxisPosition.End,
-            Labels = yearLabels,
+            CustomSeparators = yearSeps,
+            Labeler = v => yearMap.TryGetValue((int)Math.Round(v), out var lbl) ? lbl : string.Empty,
             MinLimit = minLimit,
             MaxLimit = maxLimit,
             MinStep = 1,
-            ForceStepToMin = true,
             TextSize = 13,
             LabelsPaint = YearLabelPaint,
             SeparatorsPaint = null,
@@ -213,7 +232,7 @@ public static class ChartHelpers
             ZeroPaint = ZeroLinePaint,
             TicksPaint = AxisSpinePaint,
             Padding = new Padding(0, 0, 6, 0),
-            Labeler = value => value <= 1e-6 ? $"{value:0}%" : string.Empty
+            Labeler = value => value <= 1e-6 ? $"{value:0.#}%" : string.Empty
         };
         return ([axis], minY);
     }
@@ -226,6 +245,32 @@ public static class ChartHelpers
         int count = labels.Count;
         double minLimit = isLineChart ? 0 : -0.5;
         double maxLimit = isLineChart ? Math.Max(1, count - 1) : Math.Max(0.5, count - 0.5);
+
+        // For dense line charts (e.g. hourly 1M/3M or daily 1Y/5Y), use sparse CustomSeparators
+        // so LiveCharts2 doesn't allocate hundreds/thousands of empty tick labels.
+        if (isLineChart && count > 40)
+        {
+            var arr = labels as string[] ?? labels.ToArray();
+            var (seps, map) = ExtractSparseTicks(arr);
+            return
+            [
+                new Axis
+                {
+                    CustomSeparators = seps,
+                    Labeler = v => map.TryGetValue((int)Math.Round(v), out var lbl) ? lbl : string.Empty,
+                    LabelsRotation = rotation,
+                    MinLimit = minLimit,
+                    MaxLimit = maxLimit,
+                    MinStep = 1,
+                    TextSize = 13,
+                    LabelsPaint = MutedLabelPaint,
+                    SeparatorsPaint = null,
+                    TicksPaint = null,
+                    ShowSeparatorLines = false,
+                    Padding = new Padding(2, 6, 2, 0)
+                }
+            ];
+        }
 
         return
         [

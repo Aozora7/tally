@@ -102,6 +102,7 @@
                                      Sections="{Binding TwrSections}"
                                      HoverStyle="LineCrosshair"
                                      TooltipProvider="{Binding TwrTooltipProvider}"
+                                     IsLoading="{Binding IsLoading}"
                                      ChartHeight="240" />
       </StackPanel>
 
@@ -114,6 +115,7 @@
                                      Sections="{Binding DrawdownSections}"
                                      HoverStyle="LineCrosshair"
                                      TooltipProvider="{Binding DrawdownTooltipProvider}"
+                                     IsLoading="{Binding IsLoading}"
                                      ChartHeight="175" />
       </StackPanel>
 
@@ -127,6 +129,7 @@
                                      LegendItems="{Binding ValueLegendItems}"
                                      HoverStyle="LineCrosshair"
                                      TooltipProvider="{Binding ValueTooltipProvider}"
+                                     IsLoading="{Binding IsLoading}"
                                      ChartHeight="260" />
       </StackPanel>
 

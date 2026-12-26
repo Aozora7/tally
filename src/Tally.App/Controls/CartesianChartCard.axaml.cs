@@ -41,6 +41,9 @@ public partial class CartesianChartCard : UserControl
     public static readonly StyledProperty<Action<ChartPlotClickInfo>?> PlotClickHandlerProperty =
         AvaloniaProperty.Register<CartesianChartCard, Action<ChartPlotClickInfo>?>(nameof(PlotClickHandler));
 
+    public static readonly StyledProperty<bool> IsLoadingProperty =
+        AvaloniaProperty.Register<CartesianChartCard, bool>(nameof(IsLoading));
+
     public static readonly DirectProperty<CartesianChartCard, bool> HasLegendProperty =
         AvaloniaProperty.RegisterDirect<CartesianChartCard, bool>(nameof(HasLegend), o => o.HasLegend);
 
@@ -105,14 +108,29 @@ public partial class CartesianChartCard : UserControl
         set => SetValue(PlotClickHandlerProperty, value);
     }
 
+    public bool IsLoading
+    {
+        get => GetValue(IsLoadingProperty);
+        set => SetValue(IsLoadingProperty, value);
+    }
+
     private static readonly IBrush CrosshairBrush = new SolidColorBrush(Color.Parse("#D0D2D6"));
     private readonly ChartTooltipViewModel _tooltipVm = new();
     private readonly ObservableCollection<RectangularSection> _combinedSections = [];
     private readonly RectangularSection _barHoverSection;
     private int? _lastHoveredIndex;
 
+    private const int DenseSeriesAnimationThreshold = 250;
+    private static readonly TimeSpan SmoothAnimationSpeed = TimeSpan.FromMilliseconds(200);
+    private static readonly TimeSpan InstantAnimationSpeed = TimeSpan.FromMilliseconds(1);
+
     static CartesianChartCard()
     {
+        SeriesProperty.Changed.AddClassHandler<CartesianChartCard>((card, _) =>
+        {
+            card.UpdateAnimationSpeedForDensity();
+        });
+
         LegendItemsProperty.Changed.AddClassHandler<CartesianChartCard>((card, _) =>
         {
             card.HasLegend = card.LegendItems is not null && card.LegendItems.Any();
@@ -149,6 +167,28 @@ public partial class CartesianChartCard : UserControl
         Chart.PointerMoved += OnChartPointerMoved;
         Chart.PointerExited += OnChartPointerExited;
         Chart.PointerPressed += OnChartPointerPressed;
+    }
+
+    private void UpdateAnimationSpeedForDensity()
+    {
+        int totalPoints = 0;
+        if (Series is not null)
+        {
+            foreach (var s in Series)
+            {
+                if (s.Values is System.Collections.ICollection col)
+                {
+                    totalPoints += col.Count;
+                }
+                if (totalPoints > DenseSeriesAnimationThreshold) break;
+            }
+        }
+
+        // Use 1ms (single instant frame) on dense series (e.g. 2,000-day daily or 500-bar hourly charts)
+        // so they render crisply without multi-frame stuttering or LiveCharts2's TimeSpan.Zero invalidation quirk.
+        Chart.AnimationsSpeed = totalPoints > DenseSeriesAnimationThreshold
+            ? InstantAnimationSpeed
+            : SmoothAnimationSpeed;
     }
 
     private void RebuildCombinedSections()

@@ -189,7 +189,20 @@ public sealed partial class PortfolioViewModel : ViewModelBase
     private readonly PriceRefreshService _priceRefresh;
     private readonly INotificationService _notifications;
 
+    private sealed record PortfolioSnapshot(
+        PortfolioPerformanceResult Perf,
+        PositionAnalyticsResult Positions,
+        DailyPortfolioResult DailyPerf,
+        string Currency,
+        bool Privacy);
+
+    private PortfolioSnapshot? _cachedSnapshot;
+    private bool _isDirty = true;
+    private bool _isActiveView;
+    private int _computeGeneration;
+
     [ObservableProperty] private bool _isFetching;
+    [ObservableProperty] private bool _isLoading;
     [ObservableProperty] private string _fetchButtonText = "Refresh Prices";
 
     // KPI Card 1: Portfolio Value + Net Invested / 1D Change
@@ -277,20 +290,41 @@ public sealed partial class PortfolioViewModel : ViewModelBase
         _priceRefresh = priceRefresh;
         _notifications = notifications;
 
-        _store.Changed += Refresh;
-        _settings.Changed += Refresh;
-        Refresh();
+        _store.Changed += MarkDirtyAndRefreshIfActive;
+        _settings.Changed += MarkDirtyAndRefreshIfActive;
     }
 
-    public override void OnNavigatedTo() => Refresh();
+    public override void OnNavigatedTo()
+    {
+        _isActiveView = true;
+        if (_isDirty || _cachedSnapshot is null)
+        {
+            StartAsyncCompute();
+        }
+    }
+
+    public override void OnNavigatedFrom()
+    {
+        _isActiveView = false;
+    }
 
     [RelayCommand]
     private void SelectResolution(string resolution)
     {
         if (!HasDailyData && resolution != "Monthly") return;
+        if (string.Equals(SelectedResolution, resolution, StringComparison.Ordinal)) return;
+
         SelectedResolution = resolution;
         NotifyResolutionFlags();
-        BuildPortfolio();
+
+        if (_cachedSnapshot is not null && !_isDirty)
+        {
+            ApplyChartsOnly(_cachedSnapshot);
+        }
+        else
+        {
+            StartAsyncCompute();
+        }
     }
 
     private void NotifyResolutionFlags()
@@ -328,39 +362,72 @@ public sealed partial class PortfolioViewModel : ViewModelBase
         }
     }
 
-    private void Refresh()
+    private void MarkDirtyAndRefreshIfActive()
     {
-        Dispatcher.UIThread.Post(BuildPortfolio);
+        _isDirty = true;
+        _cachedSnapshot = null;
+        if (_isActiveView)
+        {
+            Dispatcher.UIThread.Post(StartAsyncCompute);
+        }
     }
 
-    private void BuildPortfolio()
+    private void StartAsyncCompute()
     {
+        int gen = Interlocked.Increment(ref _computeGeneration);
+        IsLoading = true;
+
+        // Capture immutable snapshots on the UI thread so background work is completely thread-safe
+        var securities = _store.Securities.ToList();
+        var trades = _store.SecurityTransactions.ToList();
+        var monthlyCache = _store.SecurityPriceCache.ToList();
+        var dailyPrices = _store.SecurityPerformancePrices.ToList();
+        var intradayPrices = _store.SecurityPerformanceIntradayPrices.ToList();
         var currency = _settings.Currency;
         var privacy = _settings.PrivacyMode;
+
+        _ = Task.Run(() =>
+        {
+            var perf = PortfolioPerformance.Compute(securities, trades, monthlyCache);
+            var pos = PositionAnalytics.Compute(securities, trades, monthlyCache, dailyPrices, intradayPrices);
+            var dailyPerf = DailyPortfolioPerformance.Compute(securities, trades, dailyPrices, monthlyCache);
+            var snapshot = new PortfolioSnapshot(perf, pos, dailyPerf, currency, privacy);
+
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (gen != _computeGeneration) return;
+                _cachedSnapshot = snapshot;
+                _isDirty = false;
+                ApplySnapshot(snapshot);
+                IsLoading = false;
+            });
+        });
+    }
+
+    private void ApplyChartsOnly(PortfolioSnapshot snapshot)
+    {
+        var greenBrush = ChartHelpers.ParseBrush("#2D8E50");
+        var redBrush = ChartHelpers.ParseBrush("#E05252");
+        var blueBrush = ChartHelpers.ParseBrush("#1791E8");
+        var lossBrush = ChartHelpers.ParseBrush("#E03131");
+
+        BuildTwrAndDrawdownCharts(snapshot.Perf, snapshot.DailyPerf, greenBrush, redBrush);
+        BuildValueChart(snapshot.Perf, snapshot.DailyPerf, snapshot.Currency, snapshot.Privacy, blueBrush, greenBrush, lossBrush);
+    }
+
+    private void ApplySnapshot(PortfolioSnapshot snapshot)
+    {
+        var currency = snapshot.Currency;
+        var privacy = snapshot.Privacy;
+        var perf = snapshot.Perf;
+        var pos = snapshot.Positions;
+        var dailyPerf = snapshot.DailyPerf;
 
         var greenBrush = ChartHelpers.ParseBrush("#2D8E50");
         var redBrush = ChartHelpers.ParseBrush("#E05252");
         var blueBrush = ChartHelpers.ParseBrush("#1791E8");
         var lossBrush = ChartHelpers.ParseBrush("#E03131");
         var neutralBrush = ChartHelpers.ParseBrush("#C1C2C5");
-
-        var perf = PortfolioPerformance.Compute(
-            _store.Securities,
-            _store.SecurityTransactions,
-            _store.SecurityPriceCache);
-
-        var pos = PositionAnalytics.Compute(
-            _store.Securities,
-            _store.SecurityTransactions,
-            _store.SecurityPriceCache,
-            _store.SecurityPerformancePrices,
-            _store.SecurityPerformanceIntradayPrices);
-
-        var dailyPerf = DailyPortfolioPerformance.Compute(
-            _store.Securities,
-            _store.SecurityTransactions,
-            _store.SecurityPerformancePrices,
-            _store.SecurityPriceCache);
 
         HasDailyData = dailyPerf.HasDailyData;
         NotifyResolutionFlags();

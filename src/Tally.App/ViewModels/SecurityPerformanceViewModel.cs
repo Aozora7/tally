@@ -198,6 +198,11 @@ public sealed partial class SecurityPerformanceViewModel : ViewModelBase
     private readonly PriceRefreshService _priceRefresh;
     private readonly INotificationService _notifications;
 
+    private DailyPortfolioResult? _cachedDailyPortfolio;
+    private bool _isDataDirty = true;
+    private bool _isActiveView;
+    private int _computeGeneration;
+
     public ObservableCollection<PeriodOptionViewModel> PeriodOptions { get; } = [];
     public ObservableCollection<PerfHeaderColumnViewModel> TableHeaders { get; } = [];
     public ObservableCollection<PerfTableRowViewModel> TableRows { get; } = [];
@@ -207,6 +212,7 @@ public sealed partial class SecurityPerformanceViewModel : ViewModelBase
 
     [ObservableProperty] private string _selectedPeriod = "1Y";
     [ObservableProperty] private bool _isRefreshing;
+    [ObservableProperty] private bool _isLoading;
     [ObservableProperty] private string _refreshButtonText = "Refresh Prices";
     [ObservableProperty] private bool _showPortfolioOverlay = true;
     [ObservableProperty] private bool _includeBenchmarks;
@@ -237,32 +243,44 @@ public sealed partial class SecurityPerformanceViewModel : ViewModelBase
             PeriodOptions.Add(new PeriodOptionViewModel(p, p == SelectedPeriod));
         }
 
-        _store.Changed += Refresh;
-        Refresh();
+        _store.Changed += MarkDirtyAndRefreshIfActive;
     }
 
-    public override void OnNavigatedTo() => Refresh();
+    public override void OnNavigatedTo()
+    {
+        _isActiveView = true;
+        if (_isDataDirty || _cachedDailyPortfolio is null)
+        {
+            StartAsyncCompute();
+        }
+    }
+
+    public override void OnNavigatedFrom()
+    {
+        _isActiveView = false;
+    }
 
     [RelayCommand]
     private void SelectPeriod(string period)
     {
+        if (string.Equals(SelectedPeriod, period, StringComparison.Ordinal)) return;
         SelectedPeriod = period;
         foreach (var opt in PeriodOptions) opt.IsSelected = opt.Period == period;
-        Refresh();
+        StartAsyncCompute();
     }
 
     [RelayCommand]
     private void TogglePortfolioOverlay()
     {
         ShowPortfolioOverlay = !ShowPortfolioOverlay;
-        Refresh();
+        StartAsyncCompute();
     }
 
     [RelayCommand]
     private void ToggleBenchmarks()
     {
         IncludeBenchmarks = !IncludeBenchmarks;
-        Refresh();
+        StartAsyncCompute();
     }
 
     [RelayCommand]
@@ -292,128 +310,203 @@ public sealed partial class SecurityPerformanceViewModel : ViewModelBase
         }
     }
 
-    private void Refresh()
+    private void MarkDirtyAndRefreshIfActive()
     {
-        Dispatcher.UIThread.Post(BuildView);
+        _isDataDirty = true;
+        _cachedDailyPortfolio = null;
+        if (_isActiveView)
+        {
+            Dispatcher.UIThread.Post(StartAsyncCompute);
+        }
     }
 
-    private void BuildView()
+    private void StartAsyncCompute()
     {
-        var active = SecurityPerformance.GetActiveSecurities(_store.Securities, _store.SecurityTransactions);
-        var activeIds = active.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
-        var tradedIds = _store.SecurityTransactions.Select(t => t.SecurityId).ToHashSet(StringComparer.Ordinal);
+        int gen = Interlocked.Increment(ref _computeGeneration);
+        IsLoading = true;
 
-        var benchmarks = _store.Securities
-            .Where(s => !activeIds.Contains(s.Id) && !tradedIds.Contains(s.Id))
-            .OrderBy(s => s.Ticker, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var securities = _store.Securities.ToList();
+        var trades = _store.SecurityTransactions.ToList();
+        var dailyPrices = _store.SecurityPerformancePrices.ToList();
+        var intradayPrices = _store.SecurityPerformanceIntradayPrices.ToList();
+        var monthlyCache = _store.SecurityPriceCache.ToList();
+        var metadata = _store.SecurityPerformanceMetadata.ToList();
+        var periodSnapshot = SelectedPeriod;
+        bool showPortfolioSnapshot = ShowPortfolioOverlay;
+        bool includeBenchmarksSnapshot = IncludeBenchmarks;
+        var cachedDailyPort = _isDataDirty ? null : _cachedDailyPortfolio;
 
-        HasBenchmarkSecurities = benchmarks.Count > 0;
-        var displayed = IncludeBenchmarks
-            ? active.Concat(benchmarks).OrderBy(s => s.Ticker, StringComparer.OrdinalIgnoreCase).ToList()
-            : active;
-
-        var dailyBySec = _store.SecurityPerformancePrices
-            .GroupBy(p => p.SecurityId)
-            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
-        var intradayBySec = _store.SecurityPerformanceIntradayPrices
-            .GroupBy(p => p.SecurityId)
-            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
-
-        var dailyPortfolio = DailyPortfolioPerformance.Compute(
-            _store.Securities,
-            _store.SecurityTransactions,
-            _store.SecurityPerformancePrices,
-            _store.SecurityPriceCache);
-
-        bool includePortfolio = ShowPortfolioOverlay && dailyPortfolio.HasDailyData;
-
-        var perSeries = new List<(string Key, string Label, string Hex, IBrush Brush, bool IsPortfolio, IReadOnlyList<PerformancePoint> DailyPoints, Dictionary<string, double> PointMap)>();
-        var timelineSet = new SortedSet<string>(StringComparer.Ordinal);
-        var legendList = new List<ChartLegendItem>();
-
-        TableHeaders.Clear();
-
-        if (includePortfolio)
+        _ = Task.Run(() =>
         {
-            var portBrush = ChartHelpers.ParseBrush(PortfolioColorHex);
-            legendList.Add(new ChartLegendItem(portBrush, "Portfolio"));
-            TableHeaders.Add(new PerfHeaderColumnViewModel(PortfolioSeriesKey, "Portfolio", portBrush));
+            var active = SecurityPerformance.GetActiveSecurities(securities, trades);
+            var activeIds = active.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+            var tradedIds = trades.Select(t => t.SecurityId).ToHashSet(StringComparer.Ordinal);
 
-            var dailyPortPts = dailyPortfolio.ComputeTwrSeriesForPeriod(SelectedPeriod);
-            List<PerformancePoint> chartPortPts = dailyPortPts;
-            if (SelectedPeriod is "1M" or "3M")
+            var benchmarks = securities
+                .Where(s => !activeIds.Contains(s.Id) && !tradedIds.Contains(s.Id))
+                .OrderBy(s => s.Ticker, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            bool hasBenchmarks = benchmarks.Count > 0;
+            var displayed = includeBenchmarksSnapshot
+                ? active.Concat(benchmarks).OrderBy(s => s.Ticker, StringComparer.OrdinalIgnoreCase).ToList()
+                : active;
+
+            var dailyBySec = dailyPrices
+                .GroupBy(p => p.SecurityId)
+                .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
+            var intradayBySec = intradayPrices
+                .GroupBy(p => p.SecurityId)
+                .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
+            var metaBySec = metadata.ToDictionary(m => m.SecurityId, StringComparer.Ordinal);
+
+            var dailyPortfolio = cachedDailyPort ?? DailyPortfolioPerformance.Compute(
+                securities,
+                trades,
+                dailyPrices,
+                monthlyCache);
+
+            bool includePortfolio = showPortfolioSnapshot && dailyPortfolio.HasDailyData;
+
+            var computedSeries = new List<(string Key, string Label, string Hex, bool IsPortfolio, IReadOnlyList<PerformancePoint> DailyPoints, Dictionary<string, double> PointMap)>();
+            var timelineSet = new SortedSet<string>(StringComparer.Ordinal);
+
+            if (includePortfolio)
             {
-                var hourlyPortPts = DailyPortfolioPerformance.ComputeHourlyTwrSeriesForPeriod(
-                    SelectedPeriod,
-                    _store.Securities,
-                    _store.SecurityTransactions,
-                    _store.SecurityPerformancePrices,
-                    _store.SecurityPerformanceIntradayPrices);
-                if (hourlyPortPts.Count >= 10)
+                var dailyPortPts = dailyPortfolio.ComputeTwrSeriesForPeriod(periodSnapshot);
+                List<PerformancePoint> chartPortPts = dailyPortPts;
+                if (periodSnapshot is "1M" or "3M")
                 {
-                    chartPortPts = hourlyPortPts;
+                    var hourlyPortPts = DailyPortfolioPerformance.ComputeHourlyTwrSeriesForPeriod(
+                        periodSnapshot,
+                        securities,
+                        trades,
+                        dailyPrices,
+                        intradayPrices);
+                    if (hourlyPortPts.Count >= 10)
+                    {
+                        chartPortPts = hourlyPortPts;
+                    }
                 }
+
+                var map = new Dictionary<string, double>(chartPortPts.Count, StringComparer.Ordinal);
+                foreach (var pt in chartPortPts)
+                {
+                    map[pt.Label] = pt.ReturnFraction * 100.0;
+                    timelineSet.Add(pt.Label);
+                }
+                computedSeries.Add((PortfolioSeriesKey, "Portfolio", PortfolioColorHex, true, dailyPortPts, map));
             }
 
-            var map = new Dictionary<string, double>(chartPortPts.Count, StringComparer.Ordinal);
-            foreach (var pt in chartPortPts)
+            for (int i = 0; i < displayed.Count; i++)
             {
-                map[pt.Label] = pt.ReturnFraction * 100.0;
-                timelineSet.Add(pt.Label);
-            }
-            perSeries.Add((PortfolioSeriesKey, "Portfolio", PortfolioColorHex, portBrush, true, dailyPortPts, map));
-        }
+                var sec = displayed[i];
+                var hex = ChartHelpers.SecurityPerformancePalette[i % ChartHelpers.SecurityPerformancePalette.Length];
 
-        for (int i = 0; i < displayed.Count; i++)
-        {
-            var sec = displayed[i];
-            var hex = ChartHelpers.SecurityPerformancePalette[i % ChartHelpers.SecurityPerformancePalette.Length];
-            var brush = ChartHelpers.ParseBrush(hex);
-            legendList.Add(new ChartLegendItem(brush, sec.Ticker));
-            TableHeaders.Add(new PerfHeaderColumnViewModel(sec.Id, sec.Ticker, brush));
+                dailyBySec.TryGetValue(sec.Id, out var daily);
+                intradayBySec.TryGetValue(sec.Id, out var intraday);
+                metaBySec.TryGetValue(sec.Id, out var meta);
 
-            dailyBySec.TryGetValue(sec.Id, out var daily);
-            intradayBySec.TryGetValue(sec.Id, out var intraday);
-            var meta = _store.GetPerformanceMetadata(sec.Id);
-
-            var chartPts = SecurityPerformance.ComputeSeriesForPeriod(
-                SelectedPeriod,
-                daily ?? [],
-                intraday ?? [],
-                meta?.InceptionDate,
-                useHourlyForShortPeriods: true);
-
-            // Always compute daily-frequency series for Risk & Correlation (sqrt(252) volatility requires daily observations)
-            var dailyPts = SelectedPeriod is "1M" or "3M"
-                ? SecurityPerformance.ComputeSeriesForPeriod(
-                    SelectedPeriod,
+                var chartPts = SecurityPerformance.ComputeSeriesForPeriod(
+                    periodSnapshot,
                     daily ?? [],
                     intraday ?? [],
                     meta?.InceptionDate,
-                    useHourlyForShortPeriods: false)
-                : chartPts;
+                    useHourlyForShortPeriods: true);
 
-            var map = new Dictionary<string, double>(chartPts.Count, StringComparer.Ordinal);
-            foreach (var pt in chartPts)
-            {
-                map[pt.Label] = pt.ReturnFraction * 100.0;
-                timelineSet.Add(pt.Label);
+                var dailyPts = periodSnapshot is "1M" or "3M"
+                    ? SecurityPerformance.ComputeSeriesForPeriod(
+                        periodSnapshot,
+                        daily ?? [],
+                        intraday ?? [],
+                        meta?.InceptionDate,
+                        useHourlyForShortPeriods: false)
+                    : chartPts;
+
+                var map = new Dictionary<string, double>(chartPts.Count, StringComparer.Ordinal);
+                foreach (var pt in chartPts)
+                {
+                    map[pt.Label] = pt.ReturnFraction * 100.0;
+                    timelineSet.Add(pt.Label);
+                }
+                computedSeries.Add((sec.Id, sec.Ticker, hex, false, dailyPts, map));
             }
-            perSeries.Add((sec.Id, sec.Ticker, hex, brush, false, dailyPts, map));
-        }
 
-        LegendItems = legendList.ToArray();
+            var tableData = SecurityPerformance.ComputePeriodTable(
+                displayed,
+                trades,
+                dailyPrices,
+                intradayPrices,
+                metadata);
 
-        var timeline = timelineSet.ToList();
-        var liveSeries = new List<ISeries>(perSeries.Count);
-        var alignedSeries = new List<(string Label, IBrush Brush, double?[] Values)>(perSeries.Count);
+            var riskItems = new List<(SecurityRiskMetricRow Metrics, string Hex)>();
+            CorrelationMatrixResult? corrMatrix = null;
+            if (periodSnapshot is not ("1D" or "5D"))
+            {
+                var corrInputs = new List<(string Label, IReadOnlyList<PerformancePoint> Series)>();
+                foreach (var (key, label, hex, _, dailyPts, _) in computedSeries)
+                {
+                    if (dailyPts.Count < 6) continue;
+                    riskItems.Add((SecurityRiskAnalytics.ComputeFromNormalizedSeries(key, label, dailyPts), hex));
+                    corrInputs.Add((label, dailyPts));
+                }
+                if (corrInputs.Count >= 2)
+                {
+                    corrMatrix = SecurityRiskAnalytics.ComputeCorrelationMatrix(corrInputs);
+                }
+            }
+
+            var timeline = timelineSet.ToList();
+
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (gen != _computeGeneration) return;
+                _cachedDailyPortfolio = dailyPortfolio;
+                _isDataDirty = false;
+                ApplyComputedView(
+                    periodSnapshot,
+                    hasBenchmarks,
+                    includePortfolio,
+                    displayed,
+                    dailyPortfolio,
+                    computedSeries,
+                    timeline,
+                    tableData,
+                    riskItems,
+                    corrMatrix);
+                IsLoading = false;
+            });
+        });
+    }
+
+    private void ApplyComputedView(
+        string periodSnapshot,
+        bool hasBenchmarks,
+        bool includePortfolio,
+        List<Security> displayed,
+        DailyPortfolioResult dailyPortfolio,
+        List<(string Key, string Label, string Hex, bool IsPortfolio, IReadOnlyList<PerformancePoint> DailyPoints, Dictionary<string, double> PointMap)> computedSeries,
+        List<string> timeline,
+        List<SecurityPeriodTableRow> tableData,
+        List<(SecurityRiskMetricRow Metrics, string Hex)> riskItems,
+        CorrelationMatrixResult? corrMatrix)
+    {
+        HasBenchmarkSecurities = hasBenchmarks;
+
+        var legendList = new List<ChartLegendItem>(computedSeries.Count);
+        TableHeaders.Clear();
+        var liveSeries = new List<ISeries>(computedSeries.Count);
+        var alignedSeries = new List<(string Label, IBrush Brush, double?[] Values)>(computedSeries.Count);
 
         double minPct = 0, maxPct = 0;
         bool hasAnyVal = false;
 
-        foreach (var (_, label, hex, brush, isPortfolio, _, map) in perSeries)
+        foreach (var (key, label, hex, isPortfolio, _, map) in computedSeries)
         {
+            var brush = ChartHelpers.ParseBrush(hex);
+            legendList.Add(new ChartLegendItem(brush, label));
+            TableHeaders.Add(new PerfHeaderColumnViewModel(key, label, brush));
+
             var vals = new double?[timeline.Count];
             double? lastKnown = null;
             for (int idx = 0; idx < timeline.Count; idx++)
@@ -452,18 +545,19 @@ public sealed partial class SecurityPerformanceViewModel : ViewModelBase
                 GeometryFill = null,
                 GeometryStroke = null,
                 IsHoverable = false,
-                LineSmoothness = 0.15,
+                LineSmoothness = timeline.Count > 250 ? 0 : 0.15,
                 ZIndex = isPortfolio ? 5 : 1
             });
         }
 
+        LegendItems = legendList.ToArray();
         ChartSeries = liveSeries.ToArray();
-        var tickLabels = ChartTickCalculator.ComputeSecurityPerformanceTickLabels(timeline, SelectedPeriod);
+        var tickLabels = ChartTickCalculator.ComputeSecurityPerformanceTickLabels(timeline, periodSnapshot);
         ChartXAxes = ChartHelpers.BuildCategoryXAxis(tickLabels, isLineChart: true, rotation: 0);
         var (yAxes, minY) = ChartHelpers.BuildPercentYAxis(minPct, maxPct);
         ChartYAxes = yAxes;
 
-        if (SelectedPeriod is "3Y" or "5Y" && timeline.Count > 0)
+        if (periodSnapshot is "3Y" or "5Y" && timeline.Count > 0)
         {
             var yearGroups = ChartTickCalculator.ComputeYearGroups(timeline);
             ChartSections = ChartHelpers.BuildYearBandSections(
@@ -477,7 +571,6 @@ public sealed partial class SecurityPerformanceViewModel : ViewModelBase
             ChartSections = ChartHelpers.BuildAxisSpineSections(minX: 0, minY: minY).ToArray();
         }
 
-        var periodSnapshot = SelectedPeriod;
         ChartTooltipProvider = idx =>
         {
             if (idx < 0 || idx >= timeline.Count) return null;
@@ -497,14 +590,6 @@ public sealed partial class SecurityPerformanceViewModel : ViewModelBase
             }
             return rows.Count > 0 ? new ChartTooltipData(header, rows, LineMarkers: markers) : null;
         };
-
-        // Period Table
-        var tableData = SecurityPerformance.ComputePeriodTable(
-            displayed,
-            _store.SecurityTransactions,
-            _store.SecurityPerformancePrices,
-            _store.SecurityPerformanceIntradayPrices,
-            _store.SecurityPerformanceMetadata);
 
         TableRows.Clear();
         foreach (var row in tableData)
@@ -533,54 +618,33 @@ public sealed partial class SecurityPerformanceViewModel : ViewModelBase
             TableRows.Add(new PerfTableRowViewModel(row.Period, cells));
         }
 
-        // Risk & Correlation (computed on daily periods, i.e., not intraday 1D/5D)
-        BuildRiskAndCorrelation(perSeries);
-    }
-
-    private void BuildRiskAndCorrelation(
-        List<(string Key, string Label, string Hex, IBrush Brush, bool IsPortfolio, IReadOnlyList<PerformancePoint> DailyPoints, Dictionary<string, double> PointMap)> perSeries)
-    {
         RiskRows.Clear();
         CorrelationHeaders.Clear();
         CorrelationRows.Clear();
 
-        RiskSectionTitle = $"Risk & Volatility ({SelectedPeriod})";
-        CorrelationSectionTitle = $"Return Correlation Matrix ({SelectedPeriod})";
+        RiskSectionTitle = $"Risk & Volatility ({periodSnapshot})";
+        CorrelationSectionTitle = $"Return Correlation Matrix ({periodSnapshot})";
 
-        if (SelectedPeriod is "1D" or "5D")
+        foreach (var (metrics, hex) in riskItems)
         {
-            HasRiskMetrics = false;
-            HasCorrelationMatrix = false;
-            return;
+            RiskRows.Add(new RiskMetricRowViewModel(metrics, ChartHelpers.ParseBrush(hex)));
         }
-
-        var corrInputs = new List<(string Label, IReadOnlyList<PerformancePoint> Series)>();
-        foreach (var (key, label, _, brush, _, dailyPts, _) in perSeries)
-        {
-            if (dailyPts.Count < 6) continue;
-            var metrics = SecurityRiskAnalytics.ComputeFromNormalizedSeries(key, label, dailyPts);
-            RiskRows.Add(new RiskMetricRowViewModel(metrics, brush));
-            corrInputs.Add((label, dailyPts));
-        }
-
         HasRiskMetrics = RiskRows.Count > 0;
 
-        if (corrInputs.Count >= 2)
+        if (corrMatrix is not null)
         {
-            var corr = SecurityRiskAnalytics.ComputeCorrelationMatrix(corrInputs);
-            foreach (var lbl in corr.Labels)
+            foreach (var lbl in corrMatrix.Labels)
             {
                 CorrelationHeaders.Add(lbl);
             }
-
-            for (int r = 0; r < corr.Labels.Count; r++)
+            for (int r = 0; r < corrMatrix.Labels.Count; r++)
             {
-                var cells = new List<CorrelationCellViewModel>(corr.Labels.Count);
-                for (int c = 0; c < corr.Labels.Count; c++)
+                var cells = new List<CorrelationCellViewModel>(corrMatrix.Labels.Count);
+                for (int c = 0; c < corrMatrix.Labels.Count; c++)
                 {
-                    cells.Add(new CorrelationCellViewModel(corr.Matrix[r, c], isDiagonal: r == c));
+                    cells.Add(new CorrelationCellViewModel(corrMatrix.Matrix[r, c], isDiagonal: r == c));
                 }
-                CorrelationRows.Add(new CorrelationRowViewModel(corr.Labels[r], cells));
+                CorrelationRows.Add(new CorrelationRowViewModel(corrMatrix.Labels[r], cells));
             }
             HasCorrelationMatrix = true;
         }

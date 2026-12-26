@@ -23,6 +23,18 @@
               IsHitTestVisible="False"
               ZIndex="5" />
 
+      <!-- Async Loading Overlay (keeps UI responsive while heavy chart data computes) -->
+      <Border Grid.RowSpan="2"
+              Background="#CC1A1B1E"
+              CornerRadius="6"
+              ZIndex="8"
+              IsVisible="{Binding #Root.IsLoading}">
+        <StackPanel Spacing="10" HorizontalAlignment="Center" VerticalAlignment="Center" Width="180">
+          <ProgressBar IsIndeterminate="True" Height="4" Foreground="{StaticResource BrandBrush}" />
+          <TextBlock Text="Calculating..." FontSize="12" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" />
+        </StackPanel>
+      </Border>
+
       <!-- Optional In-Card Legend (used by Securities Performance) -->
       <ItemsControl Grid.Row="1"
                     ItemsSource="{Binding #Root.LegendItems}"

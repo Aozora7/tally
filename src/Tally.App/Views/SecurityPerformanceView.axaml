@@ -61,6 +61,7 @@
                                    LegendItems="{Binding LegendItems}"
                                    HoverStyle="LineCrosshair"
                                    TooltipProvider="{Binding ChartTooltipProvider}"
+                                   IsLoading="{Binding IsLoading}"
                                    ChartHeight="260" />
 
       <!-- Performance by Period Table -->
